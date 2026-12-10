@@ -5,7 +5,8 @@
 #
 # Switch the simulator's display shape to "round" to see this the way a
 # round watch face would show it.
-import display_driver
+from appdev import lvgl
+lvgl.start()
 import lvgl as lv
 from board_config import display_drv
 

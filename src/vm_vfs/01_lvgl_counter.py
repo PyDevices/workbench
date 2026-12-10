@@ -4,7 +4,8 @@
 # LVGL: Interactive Counter & Buttons
 #
 # The same lvgl bindings run on real hardware - only board_config differs.
-import display_driver
+from appdev import lvgl
+lvgl.start()
 import lvgl as lv
 from board_config import display_drv
 

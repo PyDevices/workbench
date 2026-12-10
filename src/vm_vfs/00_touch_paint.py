@@ -13,7 +13,7 @@ Only needs the OmniPython stack, which the simulator has frozen in.
 
 import board_config
 import appdev
-import events
+from omnipython import events
 from board_config import display_drv
 
 app = appdev.App(board_config)
