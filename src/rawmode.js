@@ -219,7 +219,10 @@ export class MpRawMode {
     async exec(cmd, timeout=5000, emit=false) {
         await this.port.readUntil('>')
         await this.port.write(cmd)
-        await this.port.write('\x04')         // Ctrl-D: execute
+        // Ctrl-D: execute. The simulator's write lasts as long as the program does, so
+        // waiting for it here would hold back everything the program prints.
+        const running = this.port.write('\x04')
+        if (!emit) { await running }
         const status = await this.port.readExactly(2, timeout)
         if (status != 'OK') {
             throw new Error(status)
@@ -230,6 +233,7 @@ export class MpRawMode {
         }
         const res = (await this.port.readUntil('\x04', timeout)).slice(0, -1)
         const err = (await this.port.readUntil('\x04', timeout)).slice(0, -1)
+        await running
 
         if (err.length) {
             throw new Error(err)
