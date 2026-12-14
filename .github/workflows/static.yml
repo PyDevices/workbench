@@ -22,11 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     env:
       VIPER_IDE_BASE_URL: https://workbench.pydevices.com
@@ -55,6 +51,15 @@ jobs:
           # Upload entire repository
           path: './build'
 
+  # A job of its own. In the build job it looked for the artifact before GitHub
+  # listed it, and a re-run left two artifacts with the same name.
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
