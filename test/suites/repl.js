@@ -150,12 +150,14 @@ for i in range(5):
     })
 
     it('Ctrl-C recovers a board stuck in a busy loop', async () => {
-        if (!ctx.caps.interrupt) { skip('the wasm REPL cannot be interrupted while running') }
+        if (!ctx.caps.interrupt) { skip('this wasm build cannot be interrupted while running') }
 
+        let running
         const release = await ctx.port.startTransaction()
         try {
             await toPrompt(ctx.port)
-            await ctx.port.write('while 1: pass\r\n')
+            running = ctx.port.write('while 1: pass\r\n')
+            if (ctx.caps.asyncExec) { await running }
             await sleep(500)
         } finally {
             release()
@@ -166,6 +168,7 @@ for i in range(5):
         await withRaw(ctx.port, async (raw) => {
             assert.strictEqual(lines(await raw.exec(`print('recovered')`)), 'recovered')
         })
+        await running
     })
 
     /*
@@ -207,7 +210,7 @@ for i in range(5):
     })
 
     it('probeRepl finds no prompt while code is running', async () => {
-        if (!ctx.caps.interrupt) { skip('the wasm REPL cannot run and answer at the same time') }
+        if (!ctx.caps.asyncExec) { skip('the wasm REPL cannot run and answer at the same time') }
 
         await startAtRepl('while 1: pass')
         assert.isFalse(await MpRawMode.probeRepl(ctx.port))
@@ -219,7 +222,7 @@ for i in range(5):
     })
 
     it('probeRepl gives up on a board printing in a loop', async () => {
-        if (!ctx.caps.interrupt) { skip('the wasm REPL cannot run and answer at the same time') }
+        if (!ctx.caps.asyncExec) { skip('the wasm REPL cannot run and answer at the same time') }
 
         await startAtRepl(`while 1: print('x')`)
 
@@ -241,7 +244,7 @@ for i in range(5):
      * nothing may reach it twice when the transaction ends.
      */
     it('probeRepl keeps feeding the terminal while it waits', async () => {
-        if (!ctx.caps.interrupt) { skip('the wasm REPL cannot run and answer at the same time') }
+        if (!ctx.caps.asyncExec) { skip('the wasm REPL cannot run and answer at the same time') }
 
         // Numbered output, so a line shown twice can be told from a line printed twice
         await startAtRepl('i=0\r\nwhile 1: print(i); i+=1')

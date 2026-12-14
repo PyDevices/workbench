@@ -2563,13 +2563,15 @@ function showOfflineReadyToast(version) {
         }
         return true
     })
+    let terminalMutexPort = null
     term.onData(async (data) => {
         /* Typing into a port that is being brought back would only produce
            write-error toasts */
         if (!port || deviceState === 'reconnecting') return;
+        const activePort = port
         if (isInRunMode) {
             // Allow injecting input in run mode
-            await port.write(data)
+            await activePort.write(data)
         } else {
             /* Submitting a line at the REPL can write files just as easily as
                running a script can, and there is no way to tell from here
@@ -2580,10 +2582,22 @@ function showOfflineReadyToast(version) {
                 fsCache.deviceMayHaveChanged()
                 if (!wasStale) { _rerenderFileTree() }
             }
-            const release = await port.mutex.acquire()
+            /* While a line submitted at the prompt is still running on the
+               WebAssembly VM, its port.write() holds port.mutex. Let a lone
+               Ctrl-C skip the mutex only when the terminal's own earlier write
+               holds it on this port, never when another transaction holds it. */
+            if (data === '\x03' && terminalMutexPort === activePort) {
+                await activePort.write(data)
+                return
+            }
+            const release = await activePort.mutex.acquire()
+            terminalMutexPort = activePort
             try {
-                await port.write(data)
+                await activePort.write(data)
             } finally {
+                if (terminalMutexPort === activePort) {
+                    terminalMutexPort = null
+                }
                 release()
             }
         }

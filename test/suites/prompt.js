@@ -206,12 +206,14 @@ describe('REPL prompt detection', () => {
      * 'interrupt-running-code' is set and the board did not answer a probe.
      */
     it('a running board is interrupted on the way into raw mode', async () => {
-        if (!ctx.caps.interrupt) { skip('the wasm REPL cannot be interrupted while running') }
+        if (!ctx.caps.interrupt) { skip('this wasm build cannot be interrupted while running') }
 
+        let running
         const release = await ctx.port.startTransaction()
         try {
             await toPrompt(ctx.port)
-            await ctx.port.write('while 1: pass\r\n\r\n')
+            running = ctx.port.write('while 1: pass\r\n\r\n')
+            if (ctx.caps.asyncExec) { await running }
             await sleep(500)
         } finally {
             release()
@@ -220,6 +222,7 @@ describe('REPL prompt detection', () => {
         await withRaw(ctx.port, async (raw) => {
             assert.strictEqual(lines(await raw.exec(`print('recovered')`)), 'recovered')
         })
+        await running
     })
 
     /*
@@ -234,7 +237,8 @@ describe('REPL prompt detection', () => {
      * anything the interrupt does.
      */
     it('what an interrupted program printed still reaches the terminal', async () => {
-        if (!ctx.caps.interrupt) { skip('the wasm REPL cannot be interrupted while running') }
+        if (!ctx.caps.interrupt) { skip('this wasm build cannot be interrupted while running') }
+        if (!ctx.caps.asyncExec) { skip('the wasm REPL runs synchronously with the write call') }
 
         const release = await ctx.port.startTransaction()
         try {

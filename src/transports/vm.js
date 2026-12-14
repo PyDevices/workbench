@@ -91,9 +91,9 @@ function restoreFS(FS, snapshot) {
  * @param {Function} [opts.onBoot]     - async (mp) => void, called for every VM, including
  *                                       the ones a reset creates, once its FS is ready.
  * @param {Object}   [opts.mpOptions] - Extra loadMicroPython options (heapsize, pystack, ...)
- * @param {boolean}  [opts.asyncify]  - Feed the REPL through replProcessCharWithAsyncify,
- *                                      which only builds compiled with ASYNCIFY provide.
- *                                      It lets the VM yield to the browser mid-call.
+ * @param {boolean}  [opts.asyncify]  - Feed the REPL through replProcessCharWithAsyncify so
+ *                                      a build that suspends (ASYNCIFY or JSPI) can yield to
+ *                                      the browser mid-call and take an immediate Ctrl-C.
  * @param {string}   [opts.infoType]  - Label reported as the device type
  */
 export class MicroPythonWASM extends Transport {
@@ -112,6 +112,7 @@ export class MicroPythonWASM extends Transport {
         this._shimDir = opts.shimDir || '/lib'
         this._decoder = new TextDecoder('utf-8')
         this._writeQueue = Promise.resolve()
+        this._writesInFlight = 0
         this.info = { type: opts.infoType || 'MicroPython WASM' }
     }
 
@@ -223,18 +224,31 @@ export class MicroPythonWASM extends Transport {
     }
 
     /*
-     * The REPL takes one character at a time, and strictly one at a time: under
-     * ASYNCIFY a call can suspend mid-character, and the runtime rejects a second
-     * one while it is in flight. Terminal keystrokes are written straight to the
-     * port, so they can land in the middle of another write - a Ctrl-D from the
-     * reset button, say - and the interleaved characters reach the parser as
-     * garbage. One queue for the whole VM keeps every write in order.
+     * Multi-byte writes stay serialized on one queue so a concurrent terminal
+     * keystroke cannot interleave bytes into the middle of another write (such
+     * as a reset or a raw-REPL command). Under ASYNCIFY a running statement
+     * suspends inside replProcessCharWithAsyncify, which queues ordinary input
+     * on Module.replPending but delivers Ctrl-C (0x03) immediately when a wait
+     * is suspended. When a write is already in flight, let Ctrl-C go straight
+     * to the VM at once and queue any remaining bytes in their original order.
      */
     async writeBytes(data) {
-        const done = this._writeQueue.then(() => this._writeBytesNow(data))
+        let rest = data
+        if (this._asyncify && this._writesInFlight > 0 && data.includes(0x03)) {
+            await this._processInputChar(0x03)
+            rest = data.filter((b) => b !== 0x03)
+        }
+        if (rest.length === 0) {
+            return
+        }
+        this._writesInFlight++
+        const done = this._writeQueue.then(() => this._writeBytesNow(rest))
+        const settled = done.finally(() => {
+            this._writesInFlight--
+        })
         /* The chain must survive a failed write, or nothing after it would run */
-        this._writeQueue = done.catch(() => {})
-        return done
+        this._writeQueue = settled.catch(() => {})
+        return settled
     }
 
     async _writeBytesNow(data) {
