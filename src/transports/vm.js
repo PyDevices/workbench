@@ -113,6 +113,7 @@ export class MicroPythonWASM extends Transport {
         this._decoder = new TextDecoder('utf-8')
         this._writeQueue = Promise.resolve()
         this._writesInFlight = 0
+        this.interruptsDuringWrite = this._asyncify
         this.info = { type: opts.infoType || 'MicroPython WASM' }
     }
 

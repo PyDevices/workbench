@@ -27,6 +27,11 @@ export class Transport {
            what needs asking is asked once - but only the transport can say whether
            what it holds outlives the device going away. */
         this.canReopen = false
+        /* Whether a write can last as long as the program it starts, so that Ctrl-C
+           has to overtake it. True only of the simulator. A board takes its input
+           in order, and an early Ctrl-C would land in the middle of a paste. */
+        this.interruptsDuringWrite = false
+        this._terminalWriting = false
         this._readsAborted = false
     }
 
@@ -88,6 +93,26 @@ export class Transport {
             if (!this.handleWriteError(err)) {
                 report("Write error", err) // TODO
             }
+        }
+    }
+
+    /*
+     * Sends what was typed or pasted into the terminal, once no transaction holds
+     * the port. Ctrl-C on its own doesn't wait for the terminal's own earlier write
+     * where interruptsDuringWrite is set, but it always waits for a transaction.
+     */
+    async writeTerminal(data) {
+        if (data === '\x03' && this.interruptsDuringWrite && this._terminalWriting) {
+            await this.write(data)
+            return
+        }
+        const release = await this.mutex.acquire()
+        this._terminalWriting = true
+        try {
+            await this.write(data)
+        } finally {
+            this._terminalWriting = false
+            release()
         }
     }
 
