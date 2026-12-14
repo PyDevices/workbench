@@ -12,6 +12,8 @@
  * `--bail`, `--reporter`, `--dry-run` and friends are the interface.
  */
 
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { assert, config, use } from 'chai'
 import Pending from 'mocha/lib/pending.js'
 
@@ -25,7 +27,7 @@ import { withRaw, rmTree, mkdirp } from './board.js'
  *
  * Mocha owns the command line, so what is left comes from the environment:
  *
- *   VIPER_TEST_TARGET     vm (default) | COM7 | /dev/ttyACM0 | ws://host:8266
+ *   VIPER_TEST_TARGET     vm (default) | simulator | COM7 | /dev/ttyACM0 | ws://host:8266
  *   VIPER_TEST_PASSWORD   WebREPL password
  *   VIPER_TEST_BAUD       serial baud rate (default 115200)
  *   VIPER_TEST_ROOT       scratch directory on the board (default <fs>/viper_test)
@@ -168,11 +170,24 @@ function hexDump(arr, at, span = 6) {
  * The target
  */
 
-/* The target names itself: 'vm', a WebREPL url, or a serial device path. */
+/* The target names itself: 'vm', 'simulator', a WebREPL url, or a serial device path. */
 async function connect(target) {
     let port
     if (target === 'vm') {
         port = new MicroPythonWASM(loadMicroPython)
+    } else if (target === 'simulator') {
+        const here = path.dirname(fileURLToPath(import.meta.url))
+        const simDir = process.env.VIPER_SIMULATOR_DIR
+            ? path.resolve(process.env.VIPER_SIMULATOR_DIR)
+            : path.resolve(here, '../assets/pydevices')
+        const { loadMicroPython: loadSimulator } = await import(
+            pathToFileURL(path.join(simDir, 'micropython.mjs')).href
+        )
+        port = new MicroPythonWASM(loadSimulator, {
+            asyncify: true,
+            shimDir: '/.shim',
+            mpOptions: { heapsize: 16 * 1024 * 1024 },
+        })
     } else if (target.startsWith('ws://') || target.startsWith('wss://')) {
         port = new WebSocketREPL(target)
         port.onPasswordRequest(() => opts.password)
@@ -201,7 +216,7 @@ async function connectOrExplain(target) {
         // A failed WebSocket handshake rejects with an event object rather than an Error.
         const why = err.message || (err.type === 'error' ? `WebSocket to ${target} failed` : String(err))
         let hint = ''
-        if (target !== 'vm' && !target.startsWith('ws')) {
+        if (target !== 'vm' && target !== 'simulator' && !target.startsWith('ws')) {
             try {
                 const ports = await listSerialPorts()
                 hint = `\nAvailable ports: ${ports.map(p => p.path).join(', ') || '(none)'}`
@@ -230,13 +245,14 @@ export const mochaHooks = {
         ctx.root = opts.root || `${fsPrefix(dev)}/viper_test`
         ctx.caps = {
             network: !opts.offline,
-            // The wasm REPL runs Python on the same thread that feeds it input, so a
-            // busy loop cannot be broken with Ctrl-C - see src/emulator.js.
+            // Stock pyscript WASM ('vm', see src/emulator.js) is built without ASYNCIFY,
+            // so it never yields while running and cannot take Ctrl-C mid-loop. The
+            // PyDevices simulator ('simulator') yields under ASYNCIFY and takes Ctrl-C.
             interrupt: opts.target !== 'vm',
             softReboot: true,
-            // On a real board execution continues after we stop writing; the wasm build
-            // finishes the statement inside replProcessChar().
-            asyncExec: opts.target !== 'vm',
+            // On a real board execution continues after we stop writing; both WASM
+            // transports finish the statement inside the write call that submitted it.
+            asyncExec: opts.target !== 'vm' && opts.target !== 'simulator',
         }
 
         console.log(`Target: ${opts.target}`)

@@ -2580,12 +2580,7 @@ function showOfflineReadyToast(version) {
                 fsCache.deviceMayHaveChanged()
                 if (!wasStale) { _rerenderFileTree() }
             }
-            const release = await port.mutex.acquire()
-            try {
-                await port.write(data)
-            } finally {
-                release()
-            }
+            await port.writeTerminal(data)
         }
     })
 
