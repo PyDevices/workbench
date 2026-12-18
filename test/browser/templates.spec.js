@@ -31,9 +31,10 @@ test('every example runs clean and paints the display', async ({ page }) => {
 test('the LVGL counter button is clickable through the pointer bridge', async ({ page }) => {
     await connectSimulator(page)
     await runFile(page, '01_lvgl_counter.py')
-    // The "+1" button sits in the lower-right quadrant of the card. Measured
-    // off a rendered frame - see helpers.js's clickCanvas doc comment for how
-    // to re-derive this if the layout ever moves.
-    await clickCanvas(page, 0.78, 0.76)
+    // The "+1" button sits in the lower-right corner of the card, which is
+    // 280 x 200 and centred, so on the default 320 x 480 frame the button's
+    // centre is at (250, 303). See helpers.js's clickCanvas doc comment for
+    // how to re-derive this if the layout or the default size moves.
+    await clickCanvas(page, 0.78, 0.63)
     await expect(page.locator('#xterm')).toContainText('Incremented: 1', { timeout: 15_000 })
 })
