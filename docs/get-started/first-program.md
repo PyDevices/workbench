@@ -13,6 +13,6 @@ You can do this without a board. Workbench starts a MicroPython virtual device i
 
 Edit the file and press Run again. To put the same program on a real board, connect it ([USB](../guides/connect-over-usb.md), [Bluetooth](../guides/connect-over-bluetooth.md), [your network](../guides/connect-over-your-network.md)) and the file tree switches to the board's files.
 
-The simulator also has a resolution and shape picker, including round watch faces, and you can resize the display by dragging it.
+The simulator starts as a 320 × 480 portrait display and has a resolution and shape picker, including round watch faces. Drag the bar beside the display to make its panel wider or narrower: the display grows in whole multiples of its pixels, so it stays sharp. Undock puts it in a window of its own, and Dock (or closing that window) brings it back.
 
 More programs are in the [gallery](https://gallery.omnipython.org/); [open one in Workbench](../guides/open-a-gallery-example.md) by name.

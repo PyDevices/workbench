@@ -34,7 +34,7 @@ import { parseStackTrace, validatePython, disassembleMPY, minifyPython, prettify
 import { SYSTEM_DIRS, visibleTree } from './emulator.js'
 import { rawInstallOmip } from './pydevices/omip.js'
 import { createPyDevicesVM, enableSimulatorAudio, armSimulatorAudio, disarmSimulatorAudio } from './pydevices/runtime.js'
-import { showDeviceStage, hideDeviceStage, initDeviceStage, onDisplayResize, getDisplayConfig } from './pydevices/stage.js'
+import { showDeviceStage, hideDeviceStage, initDeviceStage, onDisplayResize, getDisplayConfig, beginStageDrag } from './pydevices/stage.js'
 import { resolveGalleryExample, rawStageGalleryExample } from './pydevices/gallery.js'
 import { getSetting, onSettingChange, updateSetting } from './settings.js'
 import { renderMarkdown } from './markdown.js'
@@ -42,7 +42,7 @@ import { renderMarkdown } from './markdown.js'
 import { splitPath, joinPath, sleep, fetchJSON, escapeCSS, sizeFmt, report } from './utils.js'
 import { getCssPropertyValue, QSA, QS, QID, iOS,
          sanitizeHTML, indicateActivity, setupTabs,
-         readDroppedFiles } from './utils_browser.js'
+         readDroppedFiles, trackDrag } from './utils_browser.js'
 
 import { TreeView, parentDir, TREE_DRAG_TYPE } from './tree_view.js'
 import fsCache from './fs_cache.js'
@@ -2783,40 +2783,14 @@ checkForUpdates()
  * Splitter
  */
 
-let startY, startHeight
-
 export function initDrag(e) {
-    if (typeof e.clientY !== 'undefined') {
-        startY = e.clientY
-    } else if (typeof e.touches !== 'undefined') {
-        startY = e.touches[0].clientY
-    } else {
-        return
-    }
-    startHeight = parseInt(document.defaultView.getComputedStyle(QID('terminal-container')).height, 10)
-    document.documentElement.addEventListener('mousemove', doDrag, false)
-    document.documentElement.addEventListener('touchmove', doDrag, false)
-    document.documentElement.addEventListener('mouseup', stopDrag, false)
-    document.documentElement.addEventListener('touchend', stopDrag, false)
-}
-
-function doDrag(e) {
-    let clientY
-    if (typeof e.clientY !== 'undefined') {
-        clientY = e.clientY
-    } else if (typeof e.touches !== 'undefined') {
-        clientY = e.touches[0].clientY
-    } else {
-        return
-    }
     const terminalContainer = QID('terminal-container')
-    const height = (startHeight - (clientY - startY))
-    terminalContainer.style.height = Math.max(height, 50) + 'px'
+    const startHeight = parseInt(document.defaultView.getComputedStyle(terminalContainer).height, 10)
+    trackDrag(e, (_dx, dy) => {
+        terminalContainer.style.height = Math.max(startHeight - dy, 50) + 'px'
+    })
 }
 
-function stopDrag() {
-    document.documentElement.removeEventListener('mousemove', doDrag, false)
-    document.documentElement.removeEventListener('touchmove', doDrag, false)
-    document.documentElement.removeEventListener('mouseup', stopDrag, false)
-    document.documentElement.removeEventListener('touchend', stopDrag, false)
+export function initStageDrag(e) {
+    beginStageDrag(e)
 }

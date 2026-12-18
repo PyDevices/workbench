@@ -21,15 +21,15 @@ WasmDisplay: initialized.
 >>> pal = get_palette()
 >>> w, h = display_drv.width, display_drv.height
 >>> w, h
-(320, 240)
+(320, 480)
 >>> buf = bytearray(w * h * 2)
 >>> fb = pg.FrameBuffer(buf, w, h, pg.RGB565)
 >>> pg.fill(fb, pal.NAVY)
-Area(0, 0, 320, 240)
+Area(0, 0, 320, 480)
 >>> pg.circle(fb, w // 2, h // 2, 80, pal.CYAN)
-Area(80, 40, 160, 160)
+Area(80, 160, 160, 160)
 >>> display_drv.blit_rect(buf, 0, 0, w, h)
-(0, 0, 320, 240)
+(0, 0, 320, 480)
 >>> hex(fb.pixel(w // 2, h // 2 - 80))
 '0x7ff'
 ```

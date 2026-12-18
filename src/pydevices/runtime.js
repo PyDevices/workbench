@@ -22,7 +22,7 @@ export const DISPLAY_CANVAS_ID = 'display_canvas'
 export const AUX_CANVAS_ID = 'aux_canvas'
 
 export const DEFAULT_WIDTH = 320
-export const DEFAULT_HEIGHT = 240
+export const DEFAULT_HEIGHT = 480
 
 /*
  * The panel size the next VM will boot with. displaydev reads it from the
