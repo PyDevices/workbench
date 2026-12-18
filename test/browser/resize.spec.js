@@ -4,7 +4,7 @@ import { connectSimulator, runFile, canvasSize, terminalText } from './helpers.j
 
 test('changing resolution resets the VM and takes effect', async ({ page }) => {
     await connectSimulator(page)
-    expect(await canvasSize(page)).toEqual({ width: 320, height: 240 })
+    expect(await canvasSize(page)).toEqual({ width: 320, height: 480 })
 
     await runFile(page, '00_touch_paint.py')
 
@@ -30,7 +30,7 @@ test('a custom size applies and can be cancelled', async ({ page }) => {
     await expect(page.locator('#custom-size-dialog')).toBeVisible()
     await page.click('#custom-size-cancel')
     await expect(page.locator('#custom-size-dialog')).toBeHidden()
-    expect(await canvasSize(page)).toEqual({ width: 320, height: 240 })
+    expect(await canvasSize(page)).toEqual({ width: 320, height: 480 })
 
     await page.selectOption('#sim-resolution', 'custom')
     await page.fill('#custom-size-w', '160')

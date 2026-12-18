@@ -152,6 +152,32 @@ const iOS = /(iPad|iPhone|iPod)/g.test(navigator.userAgent)
 
 export { addCss, getCssPropertyValue, QSA, QS, QID, iOS }
 
+/*
+ * Follows a mouse or touch drag that began with `startEvent`, calling
+ * onMove(dx, dy) with the distance from where it started until the button or
+ * finger lifts. Both splitters (terminal height, simulator width) use it.
+ */
+export function trackDrag(startEvent, onMove) {
+    const point = (e) => (e.touches ? e.touches[0] : e)
+    const first = point(startEvent)
+    if (!first || typeof first.clientX === 'undefined') return
+    const startX = first.clientX
+    const startY = first.clientY
+    const root = document.documentElement
+    const move = (e) => {
+        const p = point(e)
+        if (p && typeof p.clientX !== 'undefined') onMove(p.clientX - startX, p.clientY - startY)
+    }
+    const stop = () => {
+        for (const type of ['mousemove', 'touchmove']) root.removeEventListener(type, move, false)
+        for (const type of ['mouseup', 'touchend']) root.removeEventListener(type, stop, false)
+    }
+    root.addEventListener('mousemove', move, false)
+    root.addEventListener('touchmove', move, false)
+    root.addEventListener('mouseup', stop, false)
+    root.addEventListener('touchend', stop, false)
+}
+
 export function sanitizeHTML(s) {
     //return '<pre>' + (new Option(s)).innerHTML + '</pre>'
     return (new Option(s)).innerHTML.replace(/(?:\r\n|\r|\n)/g, '<br>').replace(/ /g, '&nbsp;')

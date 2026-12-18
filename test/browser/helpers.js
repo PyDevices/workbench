@@ -66,9 +66,9 @@ export async function focusTerminal(page) {
     await page.click('#xterm .xterm-screen')
 }
 
-/* Clicks the display canvas at a fraction of its width/height - the canvas
-   is never CSS-scaled here, but going through its live bounding box is still
-   the only way to hit real page coordinates instead of guessing them from a
+/* Clicks the display canvas at a fraction of its width/height. The canvas
+   may be CSS-scaled by a whole number, and going through its live bounding
+   box is the only way to hit real page coordinates instead of guessing them from a
    screenshot. To find fractions for a new target: run the program, call
    page.screenshot(), and divide the target's pixel offset from the canvas's
    top-left corner by the canvas's width/height. */
