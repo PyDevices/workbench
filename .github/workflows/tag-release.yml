@@ -1,0 +1,30 @@
+name: Tag release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release version (empty reads package.json)
+        type: string
+        required: false
+        default: ""
+      dry-run:
+        description: Check without creating a tag
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    uses: PyDevices/.github/.github/workflows/reusable-tag-on-release-merge.yml@publishing-v35
+    with:
+      version-file: package.json
+      release: ${{ inputs.release }}
+      dry-run: ${{ inputs.dry-run == true }}
+    secrets: inherit
