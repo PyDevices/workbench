@@ -26,6 +26,9 @@ jobs:
       - name: Test
         run: npm run test
 
+      - name: Release tool tests
+        run: python3 -m unittest discover -s test/release -v
+
       - name: Build
         run: python3 build.py --skip-tests
 
