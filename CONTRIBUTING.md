@@ -156,14 +156,21 @@ npm run test:browser  # browser-level suite (test/browser/) - drives the built a
 
 Workbench has two independent release tracks (see `.github/workflows/`):
 
-- **App releases**: pushing a plain `vX.Y.Z` tag (matching `v[0-9]*`) triggers
-  `release.yml`, which builds the app with
+- **App releases**: dispatch **Prepare release** (`prepare-release.yml`,
+  passing `version=X` or leaving it blank for the suggested next patch), which
+  updates `package.json` and `package-lock.json` with `tools/bump_version.py`
+  and opens a `Release X` pull request. Merging that pull request triggers
+  **Tag release** (`tag-release.yml`), which creates the `vX` tag and GitHub
+  Release when `package.json`'s `version` changes. The `v[0-9]*` tag push then
+  triggers `release.yml`, which builds the app with
   `VIPER_IDE_BASE_URL=https://workbench.pydevices.com` via
-  `python3 build.py --skip-tests`, zips `build/`, and attaches it to a GitHub
-  Release for that tag. It first refuses to run against a pre-fork tree (a
-  `package.json` name that isn't Workbench's), since the `v0.5.x`-`v0.6.x`
-  tags inherited from ViperIDE predate the fork. `workflow_dispatch` can
-  re-run it against an existing tag for a catch-up release.
+  `python3 build.py --skip-tests`, zips `build/`, and uploads
+  `workbench-$TAG.zip` to that GitHub Release. It first refuses to run against a
+  pre-fork tree (a `package.json` name that isn't Workbench's), since the
+  `v0.5.x`-`v0.6.x` tags inherited from ViperIDE predate the fork. If a merge
+  push is missed, `tag-release.yml` can be run manually with `workflow_dispatch`
+  (use `dry-run: true` first to check what it would tag); `release.yml`'s
+  `workflow_dispatch` can re-run the bundle upload against an existing tag.
 - **MCP releases**: pushing an `mcp-v*` tag triggers `mcp-dist.yml`, which
   publishes only the MCP tool's npm artifact from `mcp/`. It does not touch
   the app release.
