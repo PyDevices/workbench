@@ -1368,7 +1368,8 @@ export async function fileClick(fn) {
     } catch (err) {
         console.error(`Could not open ${fn}:`, err)
         toastr.error(`Could not open ${fn}: ${err.message}`)
-        return
+        err.reported = true
+        throw err
     }
     try {
         await _raw_loadFile(raw, fn)
