@@ -8,12 +8,13 @@ Everything here works on a real board too: the same board_config, the same
 display driver, the same events. Connect hardware over USB, copy this file
 across, and it runs unchanged.
 
-Only needs the OmniPython stack, which the simulator has frozen in.
+On a board, use a display-enabled board_config and install appdev and
+omnipython with omip. The simulator has these packages frozen in.
 """
 
 import board_config
 import appdev
-from omnipython import events
+import inputevents as events
 from board_config import display_drv
 
 app = appdev.App(board_config)
