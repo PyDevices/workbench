@@ -13,12 +13,14 @@ test('Run shows an error when the raw REPL cannot be entered, then recovers', as
     /* Wrap the runtime's stdout so the test can silence it from the page. */
     await page.route('**/assets/pydevices/micropython.mjs', async (route) => {
         const res = await route.fetch()
-        const body = (await res.text()).replace(
+        const original = await res.text()
+        const body = original.replace(
             'export async function loadMicroPython(options) {',
             `export async function loadMicroPython(options) {
                 const out = options.stdout
                 options = { ...options, stdout: (d) => { if (!globalThis.__dropVmOutput) out(d) } }`
         )
+        if (body === original) throw new Error('micropython.mjs no longer declares loadMicroPython(options) as this test expects')
         await route.fulfill({ response: res, body })
     })
 
