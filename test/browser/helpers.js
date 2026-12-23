@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { expect } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 /*
  * Connects the PyDevices virtual device and waits for a real prompt, not a
@@ -39,17 +39,37 @@ export const READY_TEXT = {
    whatever the terminal was doing when the marker landed, but the interesting
    evidence (a traceback, or the marker itself) is always well inside it. */
 export async function runFile(page, filename) {
+    const consoleLines = []
+    const pageErrors = []
+    const onConsole = (msg) => consoleLines.push(`[${msg.type()}] ${msg.text()}`)
+    const onPageError = (err) => pageErrors.push(err.stack || err.message)
+    page.on('console', onConsole)
+    page.on('pageerror', onPageError)
+
     await page.click(`text=${filename}`)
     const before = await terminalText(page)
     await page.click('#btn-run')
 
-    const marker = READY_TEXT[filename]
-    if (marker) {
-        await expect(page.locator('#xterm')).toContainText(marker, { timeout: 20_000 })
-    } else {
-        await expect
-            .poll(async () => (await terminalText(page)).length, { timeout: 20_000 })
-            .toBeGreaterThan(before.length)
+    try {
+        const marker = READY_TEXT[filename]
+        if (marker) {
+            await expect(page.locator('#xterm')).toContainText(marker, { timeout: 20_000 })
+        } else {
+            await expect
+                .poll(async () => (await terminalText(page)).length, { timeout: 20_000 })
+                .toBeGreaterThan(before.length)
+        }
+    } catch (err) {
+        /* A run that never starts leaves nothing else to look at: keep what the
+           page showed so the cause can be named from the failure alone. */
+        const info = test.info()
+        await info.attach('terminal.txt', { body: await terminalText(page), contentType: 'text/plain' })
+        await info.attach('console.txt', { body: consoleLines.join('\n'), contentType: 'text/plain' })
+        await info.attach('page-errors.txt', { body: pageErrors.join('\n'), contentType: 'text/plain' })
+        throw err
+    } finally {
+        page.off('console', onConsole)
+        page.off('pageerror', onPageError)
     }
     // The marker is the last line of the file's own top-level code, but a
     // program that registers callbacks keeps running after it; give a beat
