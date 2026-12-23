@@ -1357,9 +1357,19 @@ function makeCoalesced(ms) {
 }
 
 export async function fileClick(fn) {
-    if (!portReady()) return;
+    if (!portReady()) {
+        toastr.warning(port ? 'Device is not ready yet' : 'No device connected')
+        return
+    }
 
-    const raw = await MpRawMode.begin(port)
+    let raw
+    try {
+        raw = await MpRawMode.begin(port)
+    } catch (err) {
+        console.error(`Could not open ${fn}:`, err)
+        toastr.error(`Could not open ${fn}: ${err.message}`)
+        return
+    }
     try {
         await _raw_loadFile(raw, fn)
     } finally {
@@ -1884,12 +1894,16 @@ export async function reboot(mode = 'hard') {
 }
 
 export async function runCurrentFile() {
-    if (!port || deviceState === 'reconnecting') return;
+    if (!port || deviceState === 'reconnecting') {
+        toastr.warning(port ? 'Reconnecting to the device, try again in a moment' : 'No device connected')
+        return
+    }
 
     if (isInRunMode || isBusyState()) {
         /* Ctrl-C twice: interrupt any running program. When busy, the ReplMonitor
            notices the prompt coming back and finishes the wake-up. */
         await port.write('\r\x03\x03')
+        if (!isInRunMode) toastr.info('The device was busy, so Run sent Ctrl-C instead. Click Run again once the prompt is back.')
         return
     }
 
@@ -1912,7 +1926,9 @@ export async function runCurrentFile() {
         raw = await MpRawMode.begin(port, soft_reboot)
     } catch (err) {
         setRunMode(false)
-        throw err
+        console.error(`Could not run ${editorFn}:`, err)
+        toastr.error(`Could not run ${editorFn}: ${err.message}`)
+        return
     }
     try {
         const emit = true

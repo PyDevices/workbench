@@ -22,6 +22,7 @@ export default defineConfig({
         baseURL: 'http://localhost:10001',
         headless: true,
         viewport: { width: 1400, height: 860 },
+        trace: 'retain-on-failure',
     },
     webServer: {
         command: 'python3 -m http.server 10001 --directory ../../build',
