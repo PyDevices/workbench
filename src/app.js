@@ -1928,7 +1928,10 @@ export async function runCurrentFile() {
         setRunMode(false)
         console.error(`Could not run ${editorFn}:`, err)
         toastr.error(`Could not run ${editorFn}: ${err.message}`)
-        return
+        /* Callers such as the control client still learn the run failed;
+           the page-wide rejection handler skips what was already shown. */
+        err.reported = true
+        throw err
     }
     try {
         const emit = true

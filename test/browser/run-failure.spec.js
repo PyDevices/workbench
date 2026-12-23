@@ -32,6 +32,8 @@ test('Run shows an error when the raw REPL cannot be entered, then recovers', as
     // enterRawRepl retries for about 20 s before giving up
     await expect(page.locator('.toast-error')).toContainText('Could not run /00_touch_paint.py: Board is not responding', { timeout: 40_000 })
     await expect(page.locator('#btn-run-icon')).toHaveClass(/fa-circle-play/)
+    // Shown once: the page-wide rejection handler doesn't repeat it.
+    await expect(page.locator('.toast-error')).toHaveCount(1)
 
     await page.evaluate(() => { globalThis.__dropVmOutput = false })
     await runFile(page, '00_touch_paint.py')

@@ -341,6 +341,6 @@ window.addEventListener('error', (e) => {
 });
 
 window.addEventListener('unhandledrejection', (ev) => {
-    report("Error", new Error(ev.reason))
+    if (!ev.reason?.reported) report("Error", new Error(ev.reason))
     ev.preventDefault()
 });
