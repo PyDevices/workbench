@@ -122,6 +122,20 @@ export class WebSocketREPL extends Transport {
         /* What arrived while nobody was listening goes through the same path */
         for (const ev of adopted?.early ?? []) { this.socket.onmessage(ev) }
 
+        try {
+            await this._handshake()
+        } catch (err) {
+            /* A refused or missing password leaves the socket open and the
+               heartbeat running, and the caller never gets a port to disconnect.
+               The page reports the failure as a closed link would not, so the
+               close does not announce one. */
+            if (this.socket) { this.socket.onclose = null }
+            await this.disconnect()
+            throw err
+        }
+    }
+
+    async _handshake() {
         const release = await this.startTransaction()
         try {
             try {
