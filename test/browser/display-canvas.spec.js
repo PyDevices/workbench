@@ -172,15 +172,23 @@ test('where Document Picture-in-Picture works, the display moves into that windo
     await connectSimulator(page)
     test.skip(!(await page.evaluate(() => !!window.documentPictureInPicture?.requestWindow)),
               'this browser has no Document Picture-in-Picture')
-    const popupOpened = page.context().waitForEvent('page', { timeout: 3000 }).catch(() => null)
-    await page.click('#stage-undock')
-    const popup = await popupOpened
-    test.skip(!!popup, 'this browser refused the Picture-in-Picture window and used a popup instead')
-    const inPip = await page.evaluate(() => {
-        const w = window.documentPictureInPicture.window
-        return !!(w && w.document.getElementById('display_canvas'))
+    // The fallback is a plain window.open; count it from inside the page, so
+    // the answer does not depend on how long the click or the popup event take.
+    await page.evaluate(() => {
+        window.__popupsOpened = 0
+        const open = window.open
+        window.open = function (...args) { window.__popupsOpened++; return open.apply(this, args) }
     })
-    expect(inPip).toBe(true)
+    await page.click('#stage-undock')
+    // The window exists a moment before the canvas is moved into it
+    await expect.poll(() => page.evaluate(() => {
+        if (window.__popupsOpened) return 'popup'
+        const w = window.documentPictureInPicture.window
+        return w && w.document.getElementById('display_canvas') ? 'pip' : 'waiting'
+    })).not.toBe('waiting')
+    test.skip(await page.evaluate(() => window.__popupsOpened > 0),
+              'this browser refused the Picture-in-Picture window and used a popup instead')
+    expect(await page.evaluate(() => !!window.documentPictureInPicture.window.document.getElementById('display_canvas'))).toBe(true)
     await page.click('#stage-undock')
     await expect(page.locator('#device-stage #display_canvas')).toHaveCount(1)
 })

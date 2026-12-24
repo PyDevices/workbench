@@ -8,14 +8,30 @@ import { test, expect } from '@playwright/test'
 test('a booting indicator shows from the click until the prompt is up', async ({ page }) => {
     await page.goto('/')
     const status = page.locator('#boot-status')
+    const button = page.locator('#btn-conn-sim')
     await expect(status).toBeHidden()
+    // The boot can be over in about a second, faster than a slow runner can
+    // look twice; record what the page showed from inside it instead.
+    await page.evaluate(() => {
+        const el = document.getElementById('boot-status')
+        const btn = document.getElementById('btn-conn-sim')
+        const seen = window.__boot = { shown: false, text: '', booting: false }
+        const look = () => {
+            if (!el.hidden) { seen.shown = true; seen.text ||= el.textContent }
+            if (btn.classList.contains('booting')) seen.booting = true
+        }
+        const watch = new MutationObserver(look)
+        watch.observe(el, { attributes: true, childList: true, characterData: true, subtree: true })
+        watch.observe(btn, { attributes: true, attributeFilter: ['class'] })
+    })
     await page.click('#btn-conn-sim')
-    await expect(status).toBeVisible({ timeout: 2000 })
-    await expect(status).toContainText('Starting')
-    await expect(page.locator('#btn-conn-sim')).toHaveClass(/booting/)
     await expect(page.locator('#xterm')).toContainText('>>>', { timeout: 45_000 })
+    const seen = await page.evaluate(() => window.__boot)
+    expect(seen.shown).toBe(true)
+    expect(seen.text).toContain('Starting')
+    expect(seen.booting).toBe(true)
     await expect(status).toBeHidden()
-    await expect(page.locator('#btn-conn-sim')).not.toHaveClass(/booting/)
+    await expect(button).not.toHaveClass(/booting/)
 })
 
 test('the booting indicator shows, then clears, when the simulator fails to start', async ({ page }) => {
