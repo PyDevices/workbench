@@ -21,6 +21,39 @@ export class WebSocketREPL extends Transport {
         }
         /* The address is all it takes to open this one again */
         this.canReopen = true
+        this.softResetEndsLink = true
+        this._adopted = null
+    }
+
+    /*
+     * Opens `url` as a probe and hands back the transport that owns the open socket,
+     * or throws why the browser or the board would not. A page served over https is
+     * not allowed to reach a ws:// board in every browser (some refuse outright,
+     * Chromium asks for local network access first), and the only way to learn
+     * which is to try. The board takes one connection at a time, so the socket
+     * that proved it works is the one the transport goes on to use.
+     */
+    static async tryOpen(url, timeout) {
+        const ws = await new Promise((resolve, reject) => {
+            let sock
+            try { sock = new WebSocket(url) } catch (err) { reject(err); return }
+            const timer = setTimeout(() => {
+                sock.onopen = sock.onerror = sock.onclose = null
+                try { sock.close() } catch (_err) { /* never opened */ }
+                reject(new Error('Timed out opening ' + url))
+            }, timeout)
+            sock.onopen = () => { clearTimeout(timer); resolve(sock) }
+            sock.onerror = () => { clearTimeout(timer); reject(new Error('The browser could not open ' + url)) }
+            sock.onclose = (ev) => { clearTimeout(timer); reject(new Error(ev.reason || 'Closed before opening')) }
+        })
+        /* Anything the board says before connect() is listening is kept for it */
+        const early = []
+        ws.binaryType = 'arraybuffer'
+        ws.onerror = ws.onclose = null
+        ws.onmessage = (ev) => early.push(ev)
+        const transport = new WebSocketREPL(url)
+        transport._adopted = { ws, early }
+        return transport
     }
 
     onPasswordRequest(callback) {
@@ -52,7 +85,9 @@ export class WebSocketREPL extends Transport {
                 }
             })
         }
-        this.socket = await _conn(this.url)
+        const adopted = this._adopted
+        this._adopted = null
+        this.socket = adopted ? adopted.ws : await _conn(this.url)
         this.socket.binaryType = 'arraybuffer'
 
         this.hbeat = setInterval(() => {
@@ -84,6 +119,23 @@ export class WebSocketREPL extends Transport {
             this.disconnectCallback()
         }
 
+        /* What arrived while nobody was listening goes through the same path */
+        for (const ev of adopted?.early ?? []) { this.socket.onmessage(ev) }
+
+        try {
+            await this._handshake()
+        } catch (err) {
+            /* A refused or missing password leaves the socket open and the
+               heartbeat running, and the caller never gets a port to disconnect.
+               The page reports the failure as a closed link would not, so the
+               close does not announce one. */
+            if (this.socket) { this.socket.onclose = null }
+            await this.disconnect()
+            throw err
+        }
+    }
+
+    async _handshake() {
         const release = await this.startTransaction()
         try {
             try {

@@ -372,6 +372,7 @@ async function prepareNewPort(type) {
 
     if (type === 'ws') {
         let url
+        let preopened = null
         if (typeof window.webrepl_url === 'undefined' || window.webrepl_url == '') {
             url = prompt('Enter WebREPL device address.\nSupported protocols: ws wss rtc', defaultWsURL)
             if (!url) { return }
@@ -382,9 +383,21 @@ async function prepareNewPort(type) {
             if (!url.includes('://')) { url = 'ws://' + url }
 
             if (window.location.protocol === 'https:' && url.startsWith('ws://')) {
-                /* Navigate to device, which should automatically reload and ask for WebREPL password */
-                window.location.assign(url.replace('ws://', 'http://'))
-                return
+                /* Some browsers let an https page talk to a board on the local network
+                   (Chrome and Edge, once the user allows it), others refuse. Try, and
+                   when it is refused take the user to the board's own page, which
+                   loads Workbench over http and connects from there. */
+                toastr.info('If your browser asks to allow access to devices on your local network, choose Allow.', 'Connecting to ' + url.slice(5))
+                try {
+                    const opened = await WebSocketREPL.tryOpen(url, 15000)
+                    preopened = opened
+                } catch (err) {
+                    console.log('Direct WebSocket from https failed:', err)
+                    toastr.info('Your browser will not let this page reach the board directly, so opening the board\'s own page instead.')
+                    await sleep(1500)
+                    window.location.assign(url.replace('ws://', 'http://'))
+                    return
+                }
             }
         } else {
             url = window.webrepl_url
@@ -408,7 +421,7 @@ async function prepareNewPort(type) {
                 // all ok
             }
 
-            new_port = new WebSocketREPL(url)
+            new_port = preopened ?? new WebSocketREPL(url)
             new_port.onPasswordRequest(async () => {
                 /* A board that rebooted asks again, and a dialog nobody opened would
                    be a strange way to find out. The board says if it is wrong. */
@@ -1894,6 +1907,8 @@ export async function reboot(mode = 'hard') {
     await deviceRanCode()
 }
 
+let warnedNoSoftReset = false
+
 export async function runCurrentFile() {
     if (!port || deviceState === 'reconnecting') {
         toastr.warning(port ? 'Reconnecting to the device, try again in a moment' : 'No device connected')
@@ -1915,7 +1930,13 @@ export async function runCurrentFile() {
 
     term.write('\r\n')
 
-    const soft_reboot = getSetting('auto-soft-reset')
+    /* A WebREPL board stops serving its socket when the interpreter restarts, and the
+       user would be left disconnected with a file half run. */
+    const soft_reboot = getSetting('auto-soft-reset') && !port.softResetEndsLink
+    if (getSetting('auto-soft-reset') && port.softResetEndsLink && !warnedNoSoftReset) {
+        warnedNoSoftReset = true
+        toastr.info('A soft reset would disconnect this WebREPL link, so Run skips it.')
+    }
     const timeout = -1
     /* Run mode is entered before the session is opened rather than after: with
        'soft-reset before run' the setup is the longest and noisiest part of a run -

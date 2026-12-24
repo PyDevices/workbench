@@ -31,6 +31,9 @@ export class Transport {
            has to overtake it. True only of the simulator. A board takes its input
            in order, and an early Ctrl-C would land in the middle of a paste. */
         this.interruptsDuringWrite = false
+        /* Whether a soft reset takes the link down with it. A WebREPL board stops
+           serving it when the interpreter restarts, and only boot.py brings it back. */
+        this.softResetEndsLink = false
         this._terminalWriting = false
         this._readsAborted = false
     }

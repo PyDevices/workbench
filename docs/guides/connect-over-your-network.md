@@ -1,30 +1,32 @@
 # Connect a board over your local network
 
-The board runs a web server and Workbench connects to it over WebREPL. Your computer and the board need to be on the same network.
+A board on your Wi-Fi can serve WebREPL, and Workbench connects to it from any computer on the same network. There are two ways to do it. Use the first in Chrome or Edge, and the second in any browser.
 
-The WebSocket this uses isn't encrypted, and a secure site like Workbench can't open one. To get around that, the board serves a small page over plain HTTP, and that page loads the IDE from `viper-ide.org`, which is ViperIDE's site, not Workbench's. To reach a board over the internet instead, use [a relay](connect-over-the-internet.md).
+You need WebREPL running on the board with a password. On stock MicroPython, run `import webrepl_setup` once at the board's prompt and follow the questions: it saves the password in `webrepl_cfg.py` and starts WebREPL at every boot. The board's address is the one it prints when it joins your Wi-Fi, such as `192.168.1.123`.
 
-1. Connect [Workbench](https://workbench.pydevices.com/) to the board over USB ([how](connect-over-usb.md)).
-2. In the left panel, open `Package Manager` and install `viper-tools`.
-3. Put this in the board's `main.py`:
+## From the Workbench site, in Chrome or Edge
 
-   ```py
-   import web_repl
+1. Open [Workbench](https://workbench.pydevices.com/) and press the WebREPL button.
+2. Enter the board's address, for example `192.168.1.123`.
+3. When the browser asks to allow access to devices on your local network, choose Allow.
+4. Enter the board's WebREPL password.
 
-   # Setup your WiFi network
-   web_repl.connect_wifi('WiFi_SSID', 'WiFi_Password')
+You stay on the Workbench site, so everything it can do there, such as USB and app install, still works. Firefox and Safari don't let a secure page open a connection to a board like this. If you decline the prompt, or use one of those browsers, Workbench says so and opens the board's own page instead, which is the second way.
 
-   # Password will be required to access the REPL (4-8 symbols)
-   web_repl.start(password='1234')
-   ```
+## From the board's own page, in any browser
 
-4. Reset the board. The terminal shows a line like this:
+The board serves a small page over plain HTTP at `http://<address>:8266/`. By default that page loads the original MicroPython WebREPL client. To have it load Workbench instead, add this line to `webrepl_cfg.py` on the board and restart it:
 
-   ```text
-   WebREPL server started on http://192.168.1.123:8266/
-   ```
+```py
+BASE = "https://workbench.pydevices.com/"
+```
 
-5. Open that address. You can also press the WebREPL button in Workbench and connect from there.
+Then open `http://192.168.1.123:8266/` (with your board's address). Workbench loads, connects to the board by itself and asks for the password.
 
-If the original MicroPython WebREPL page opens instead, the board has the stock `webrepl` package and not the one in `viper-tools`.
+## What each way can't do
 
+A page served over plain HTTP isn't a secure context, so a Workbench opened from the board can't use USB or Bluetooth, and can't be installed as an app. Its settings are kept per board, because the browser files them under the board's address, so a setting you change on one board's page isn't changed on another's or on the Workbench site.
+
+## Notes
+
+The password is the one in `webrepl_cfg.py`, 4 to 9 characters. The connection isn't encrypted, so use it on a network you trust. To reach a board over the internet instead, use [a relay](connect-over-the-internet.md).
