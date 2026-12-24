@@ -49,7 +49,10 @@ describe('Opening a WebREPL socket directly', () => {
         const port = await WebSocketREPL.tryOpen('ws://192.168.1.2:8266', 500)
         port.onPasswordRequest(async () => undefined)
         port.disconnectCallback = () => {}
-        try { await port.connect() } catch (err) { assert.match(err.message, /Password is required/) }
+        try { await port.connect() } catch (err) { assert.match(err.message, /Password is required/) } finally {
+            /* connect() started the heartbeat timer before the handshake failed; left running it keeps node from exiting */
+            await port.disconnect()
+        }
         assert.lengthOf(made, 1)
         assert.strictEqual(made[0].sent[0], '')
     })
