@@ -21,7 +21,7 @@ The board serves a small page over plain HTTP at `http://<address>:8266/`. By de
 BASE = "https://workbench.pydevices.com/"
 ```
 
-Then open `http://192.168.1.123:8266/` (with your board's address). Workbench loads, connects to the board by itself and asks for the password. If you use mcuctl, `mcuctl wifi enable` will write this line for you in a coming release.
+Then open `http://192.168.1.123:8266/` (with your board's address). Workbench loads, connects to the board by itself and asks for the password.
 
 ## What each way can't do
 
@@ -29,4 +29,4 @@ A page served over plain HTTP isn't a secure context, so a Workbench opened from
 
 ## Notes
 
-The password is the one in `webrepl_cfg.py`, at least 4 characters. The connection isn't encrypted, so use it on a network you trust. To reach a board over the internet instead, use [a relay](connect-over-the-internet.md).
+The password is the one in `webrepl_cfg.py`, 4 to 9 characters. The connection isn't encrypted, so use it on a network you trust. To reach a board over the internet instead, use [a relay](connect-over-the-internet.md).
