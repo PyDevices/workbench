@@ -49,13 +49,19 @@ test('the Package Manager finds and installs OmniPython packages', async ({ page
     await expect(omniPackage('omnipython')).toContainText('Built in')
 
     await search.fill('ch422g')
-    // The simulator searches its working directory before its frozen modules.
-    // Temporarily make omip unavailable, as it is on a stock board.
-    await page.evaluate(() => globalThis.Module.FS.writeFile('/omip.py', 'raise ImportError\n'))
+    // Hide the simulator's bundled omip to reproduce a stock board.
+    await focusTerminal(page)
+    await page.keyboard.type('import sys; paths = sys.path[:]; sys.path.remove(".frozen"); _ = sys.modules.pop("omip", None); print("No frozen packages")')
+    await page.keyboard.press('Enter')
+    const terminal = page.locator('#xterm')
+    await expect(terminal.getByText('No frozen packages', { exact: true })).toBeVisible()
     await list.getByTitle('Install ch422g').click()
     await expect(page.getByText(/In Tools, choose “Install omip\.py on the device”/)).toBeVisible()
     expect(requests).not.toContain(filePath)
-    await page.evaluate(() => globalThis.Module.FS.unlink('/omip.py'))
+    await focusTerminal(page)
+    await page.keyboard.type('sys.path[:] = paths; print("Frozen packages restored")')
+    await page.keyboard.press('Enter')
+    await expect(terminal.getByText('Frozen packages restored', { exact: true })).toBeVisible()
 
     await list.getByTitle('Install ch422g').click()
     await expect(page.getByText('Installed ch422g', { exact: true })).toBeVisible()
