@@ -56,7 +56,7 @@ test('the Package Manager finds and installs OmniPython packages', async ({ page
     const terminal = page.locator('#xterm')
     await expect(terminal.getByText('No frozen packages', { exact: true })).toBeVisible()
     await list.getByTitle('Install ch422g').click()
-    await expect(page.getByText(/In Tools, choose “Install omip\.py on the device”/)).toBeVisible()
+    await expect(page.locator('#toast-container')).toContainText('In Tools, choose “Install omip.py on the device”')
     expect(requests).not.toContain(filePath)
     await focusTerminal(page)
     await page.keyboard.type('sys.path[:] = paths; print("Frozen packages restored")')
