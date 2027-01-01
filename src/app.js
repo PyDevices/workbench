@@ -540,7 +540,9 @@ function setBooting(on, type) {
     }
 }
 
-export async function connectDevice(type) {
+const connectionsWithoutFilePrompts = new WeakSet()
+
+export async function connectDevice(type, { filePrompts = true } = {}) {
     if (port) {
         const msg = (deviceState === 'reconnecting') ? 'Stop reconnecting and disconnect?'
                                                      : 'Disconnect current device?'
@@ -557,6 +559,7 @@ export async function connectDevice(type) {
     try {
         const new_port = await prepareNewPort(type)
         if (!new_port) { return }
+        if (!filePrompts) connectionsWithoutFilePrompts.add(new_port)
         /* A ?vm=1 link arrives as type 'ws' but hands back the simulator; from
            here on everything - connType, the stage, audio, the button highlight -
            should treat it as what it is. */
@@ -671,7 +674,9 @@ async function completeDeviceInit() {
             const name = pendingGalleryExample
             pendingGalleryExample = null
             try {
-                await _raw_openGalleryExample(raw, name)
+                await _raw_openGalleryExample(raw, name, {
+                    confirmOverwrite: !connectionsWithoutFilePrompts.has(raw.port),
+                })
             } catch (err) {
                 report(`Cannot open ${name}`, err)
             }
@@ -1674,6 +1679,10 @@ async function _raw_restoreDrafts(raw) {
     /* Devices that report no unique id share a bucket with every device like them,
        so the work may not be from this one. */
     if (fsCache.isAmbiguousBucket()) {
+        if (connectionsWithoutFilePrompts.has(raw.port)) {
+            toastr.info('Unsaved drafts were kept. Connect from Workbench to review them.')
+            return
+        }
         const when = new Date(Math.max(...drafts.map(d => d.ts || 0))).toLocaleString()
         const what = drafts.map(d => `  ${d.path}`).join('\n')
         if (!await confirmFileAction(`${drafts.length} unsaved file(s) from ${when}:\n\n${what}\n\n` +
@@ -2226,11 +2235,15 @@ let pendingGalleryExample = null
 
 export const loadGalleryMenu = createGalleryMenu(QID('gallery-cards'), openGalleryExample)
 
-async function _raw_openGalleryExample(raw, name) {
+async function _raw_openGalleryExample(raw, name, { confirmOverwrite = true } = {}) {
     toastr.info(`Fetching ${name} from the gallery...`)
     const plan = await resolveGalleryExample(name)
 
     const clashes = plan.files.filter(f => fsCache.has(f.path))
+    if (clashes.length && !confirmOverwrite) {
+        toastr.info(`Open ${name} from the gallery again to review the existing files.`)
+        return
+    }
     if (clashes.length && !await confirmFileAction(`${clashes.length} file(s) of ${name} already exist on the device:\n` +
                                    clashes.slice(0, 5).map(f => '  ' + f.path).join('\n') +
                                    (clashes.length > 5 ? '\n  ...' : ''), 'Overwrite')) {

@@ -84,14 +84,11 @@ export function initControlClient(api) {
     async function withDialogOverrides(overrides, fn) {
         const release = await dialogMutex.acquire()
         const origPrompt = window.prompt
-        const origConfirm = window.confirm
         if (overrides.prompt !== undefined) window.prompt = () => overrides.prompt
-        if (overrides.confirm !== undefined) window.confirm = () => overrides.confirm
         try {
             return await fn()
         } finally {
             window.prompt = origPrompt
-            window.confirm = origConfirm
             release()
         }
     }
@@ -154,15 +151,13 @@ export function initControlClient(api) {
                 if (port) await api.disconnectDevice()
                 if (url && type === 'ws') window.webrepl_url = url
                 if (type === 'vm') window.webrepl_url = 'vm://default'
-                const overrides = { confirm: true }
-                if (password) overrides.prompt = password
                 // VM is connected via the 'ws' path with a vm:// webrepl_url.
                 // Fire and forget - connectDevice includes raw mode handshake which
                 // can take 20+ seconds, exceeding Claude Desktop's API timeout.
                 const connType = type === 'vm' ? 'ws' : type
                 connecting = true
                 lastConnectedDevInfo = null
-                withDialogOverrides(overrides, () => api.connectDevice(connType))
+                withDialogOverrides({ prompt: password }, () => api.connectDevice(connType, { filePrompts: false }))
                     .catch(err => {
                         connecting = false
                         pushEvent('connect_error', { error: err.message })
