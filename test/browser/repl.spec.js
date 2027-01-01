@@ -30,6 +30,22 @@ test.describe('REPL', () => {
             .toContain('42')
     })
 
+    test('help describes the OmniPython display and package installer', async ({ page }) => {
+        // Keep the whole help message in xterm's visible rows.
+        await page.setViewportSize({ width: 1400, height: 1100 })
+        await page.addInitScript(() => localStorage.setItem('pydevices-terminal-height', '550'))
+        await connectSimulator(page)
+        await focusTerminal(page)
+        await page.keyboard.type('help()')
+        await page.keyboard.press('Enter')
+
+        const terminal = page.locator('#xterm')
+        await expect(terminal).toContainText('Welcome to OmniPython!')
+        await expect(terminal).toContainText('from board_config import display_drv')
+        await expect(terminal).toContainText('omip.install("name")')
+        await expect(terminal).toContainText('Control commands:')
+    })
+
     test('a soft reset leaves a clean prompt', async ({ page }) => {
         await connectSimulator(page)
         const before = await terminalText(page)
