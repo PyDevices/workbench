@@ -59,7 +59,10 @@
             </div>
 
             <div id="menu-files" class="tab-content active">
-                <div id="menu-file-title">File Manager</div>
+                <div id="menu-file-header">
+                    <div id="menu-file-title">File Manager</div>
+                    <button id="new-file-button" type="button" onclick="app.createNewFile('/')" hidden>New file</button>
+                </div>
                 <div id="menu-file-tree">
                     <div class="tree-node">
                         <div class="tree-row"><span class="name"><i class="fa-solid fa-folder-open fa-fw"></i> /</span></div>
@@ -279,6 +282,14 @@
             <p>This removes your saved files and restores the bundled examples.</p>
             <button value="cancel" autofocus>Cancel</button>
             <button value="reset">Reset simulator files</button>
+        </form>
+    </dialog>
+
+    <dialog id="file-action-dialog" aria-labelledby="file-action-message">
+        <form method="dialog">
+            <p id="file-action-message"></p>
+            <button type="submit" value="cancel" autofocus>Cancel</button>
+            <button type="submit" id="file-action-approve" value="approve"></button>
         </form>
     </dialog>
 

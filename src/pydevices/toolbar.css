@@ -18,3 +18,25 @@
         margin-inline-start: 0.35em;
     }
 }
+
+#menu-file-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+
+.inline-file-create {
+    justify-content: flex-start;
+}
+
+#file-action-dialog {
+    max-width: min(28rem, 85vw);
+    background: var(--bg-color);
+    color: var(--fg-color);
+}
+
+#file-action-message {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}

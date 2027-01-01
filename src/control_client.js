@@ -14,7 +14,7 @@
  * when the IDE is loaded with ?mcp query parameter.
  */
 
-import { splitPath, Mutex, escapeCSS } from './utils.js'
+import { splitPath, Mutex } from './utils.js'
 
 const utf8Decoder = new TextDecoder('utf-8', { fatal: false })
 
@@ -222,13 +222,13 @@ export function initControlClient(api) {
 
             case 'delete_file': {
                 const { path } = params
-                await withDialogOverrides({ confirm: true }, () => api.removeFile(path))
+                await api.removeFile(path, { confirmed: true })
                 return { ok: true }
             }
 
             case 'delete_dir': {
                 const { path } = params
-                await withDialogOverrides({ confirm: true }, () => api.removeDir(path))
+                await api.removeDir(path, { confirmed: true })
                 return { ok: true }
             }
 
@@ -333,18 +333,15 @@ export function initControlClient(api) {
 
             case 'create_file': {
                 const { path, name } = params
-                await withDialogOverrides({ prompt: name }, () => api.createNewFile(path))
+                await api.createNewFile(path, name ?? '')
                 return { ok: true }
             }
 
             case 'close_file': {
                 const { path } = params
-                const tab = document.querySelector(`#editor-tabs .tab[data-fn="${escapeCSS(path)}"]`)
-                if (!tab) return { ok: true, message: 'File not open' }
-                // Bypass unsaved changes confirm, then click close
-                await withDialogOverrides({ confirm: true }, () => {
-                    tab.querySelector('.menu-action').click()
-                })
+                if (!await api.closeFileTab(path, { confirmed: true })) {
+                    return { ok: true, message: 'File not open' }
+                }
                 return { ok: true }
             }
 
