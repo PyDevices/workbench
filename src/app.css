@@ -395,11 +395,6 @@ body.loaded {
     margin: 5px 0;
 }
 
-#menu-file-tree .open::after {
-    content: "●";
-    color: #666;
-}
-
 #menu-file-tree .changed::after {
     content: "●";
     color: var(--fg-color-highlight);

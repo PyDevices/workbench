@@ -2,25 +2,21 @@
 import { test, expect } from '@playwright/test'
 import { connectSimulator, runFile, canvasSize, terminalText } from './helpers.js'
 
-test('changing resolution resets the VM and takes effect', async ({ page }) => {
+test('changing resolution resets the VM and reruns the last file', async ({ page }) => {
     await connectSimulator(page)
     expect(await canvasSize(page)).toEqual({ width: 320, height: 480 })
 
     await runFile(page, '00_touch_paint.py')
 
-    const before = await terminalText(page)
     await page.selectOption('#sim-resolution', '240x240-round')
     await expect(page.locator('#xterm')).toContainText('MPY: soft reboot', { timeout: 20_000 })
-    const delta = (await terminalText(page)).slice(before.length)
-    expect(delta).not.toContain('Traceback')
 
     expect(await canvasSize(page)).toEqual({ width: 240, height: 240 })
     expect(await page.locator('#display_canvas').getAttribute('class')).toContain('round')
 
-    // The board still boots and runs at the new size - not just that the
-    // canvas element resized.
-    const output = await runFile(page, '00_touch_paint.py')
-    expect(output).not.toContain('Traceback')
+    const afterReboot = async () => (await terminalText(page)).split('MPY: soft reboot').at(-1)
+    await expect.poll(afterReboot).toContain('Drag on the display to paint')
+    expect(await afterReboot()).not.toContain('Traceback')
 })
 
 test('a custom size applies and can be cancelled', async ({ page }) => {

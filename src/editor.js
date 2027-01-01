@@ -22,6 +22,7 @@ import { linter } from '@codemirror/lint'
 import { highlightSelectionMatches } from '@codemirror/search'
 
 import { validatePython, getRuffWorkspace } from './python_utils.js'
+import { tracebackMark } from './pydevices/run_traceback.js'
 
 /*
  * Highlight regexp matches, but only where they occur in comments
@@ -412,6 +413,7 @@ export async function createNewEditor(editorElement, fn, content, options) {
             indentUnit.of('    '), python(),
             ruff && ruffLinter(ruff),
             mpyCrossLinter,
+            tracebackMark,
         ]
     } else if (fn.endsWith('.mpy.dis')) {
         mode = [ modeMPY_DIS ]
