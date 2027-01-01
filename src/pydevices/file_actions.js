@@ -26,8 +26,9 @@ export function askForFileName(tree, path) {
 
     return new Promise(resolve => {
         function finish(name) {
-            form.remove()
+            // Removing a focused field can emit blur, which cancels the input.
             resolve(name)
+            form.remove()
         }
         form.addEventListener('submit', event => {
             event.preventDefault()
