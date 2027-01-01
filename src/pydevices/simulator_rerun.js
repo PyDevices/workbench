@@ -10,10 +10,13 @@ function session(port) {
     return sessions.get(port)
 }
 
-export function rememberSimulatorRun(port, script, run) {
+export function rememberSimulatorScript(port, script) {
+    if (port.isSimulator) session(port).script = script
+}
+
+export function rememberSimulatorRun(port, run) {
     if (!port.isSimulator) return
     const state = session(port)
-    state.script = script
     state.run = run
     const clear = () => { if (state.run === run) state.run = null }
     run.then(clear, clear)

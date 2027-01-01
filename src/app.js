@@ -39,7 +39,7 @@ import { createPyDevicesVM, enableSimulatorAudio, armSimulatorAudio, disarmSimul
 import { showDeviceStage, hideDeviceStage, initDeviceStage, onDisplayResize, getDisplayConfig, beginStageDrag } from './pydevices/stage.js'
 import { beginTerminalDrag, restoreTerminalHeight } from './pydevices/terminal_height.js'
 import { clearTraceback, registerTracebackLinks, revealTraceback, runOutput } from './pydevices/run_traceback.js'
-import { rememberSimulatorRun, resizeSimulator } from './pydevices/simulator_rerun.js'
+import { rememberSimulatorRun, rememberSimulatorScript, resizeSimulator } from './pydevices/simulator_rerun.js'
 import { welcomeLinks } from './pydevices/welcome_links.js'
 import { resolveGalleryExample, rawStageGalleryExample } from './pydevices/gallery.js'
 import { getSetting, onSettingChange, updateSetting } from './settings.js'
@@ -1944,17 +1944,17 @@ export async function runCurrentFile() {
         return
     }
 
-    return runScript({ path: editorFn, source: editor.state.doc.toString() })
+    return runScript()
 }
 
 function runScript(script) {
     const runPort = port
     const run = runPythonFile(runPort, script)
-    rememberSimulatorRun(runPort, script, run)
+    rememberSimulatorRun(runPort, run)
     return run
 }
 
-async function runPythonFile(runPort, { path, source }) {
+async function runPythonFile(runPort, script) {
     term.write('\r\n')
     if (tracebackEditor) clearTraceback(tracebackEditor)
     tracebackEditor = null
@@ -1978,6 +1978,7 @@ async function runPythonFile(runPort, { path, source }) {
         raw = await MpRawMode.begin(port, soft_reboot)
     } catch (err) {
         setRunMode(false)
+        const path = script?.path ?? editorFn
         console.error(`Could not run ${path}:`, err)
         toastr.error(`Could not run ${path}: ${err.message}`)
         /* Callers such as the control client still learn the run failed;
@@ -1988,6 +1989,9 @@ async function runPythonFile(runPort, { path, source }) {
     try {
         const emit = true
         await sleep(10)
+        const current = script ?? { path: editorFn, source: editor.state.doc.toString() }
+        const { path, source } = current
+        rememberSimulatorScript(runPort, current)
         /* Run as the file it is, not as text pasted at the prompt. A program on
            a board knows where it is - MicroPython sets __file__ when it runs
            main.py or imports a module - and one that finds the modules beside
