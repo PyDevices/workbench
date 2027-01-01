@@ -20,4 +20,8 @@ test('the terminal keeps its dragged height after reload', async ({ page }) => {
     await page.reload()
     await expect(page.locator('.xterm')).toBeVisible()
     await expect(terminal).toHaveCSS('height', `${Math.round(initial.height + 90)}px`)
+
+    await page.setViewportSize({ width: 1400, height: 360 })
+    await page.reload()
+    await expect(terminal).toHaveCSS('height', '270px')
 })

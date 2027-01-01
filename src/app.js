@@ -38,8 +38,8 @@ import { rawInstallOmip } from './pydevices/omip.js'
 import { createPyDevicesVM, enableSimulatorAudio, armSimulatorAudio, disarmSimulatorAudio } from './pydevices/runtime.js'
 import { showDeviceStage, hideDeviceStage, initDeviceStage, onDisplayResize, getDisplayConfig, beginStageDrag } from './pydevices/stage.js'
 import { beginTerminalDrag, restoreTerminalHeight } from './pydevices/terminal_height.js'
-import { clearTraceback, registerTracebackLinks, revealTraceback, runOutput } from './pydevices/run_traceback.js'
-import { rememberSimulatorRun, rememberSimulatorScript, resizeSimulator } from './pydevices/simulator_rerun.js'
+import { clearTraceback, registerTracebackLinks, revealTraceback, runOutput, tracebackPath } from './pydevices/run_traceback.js'
+import { rememberSimulatorRun, rememberSimulatorFile, resizeSimulator } from './pydevices/simulator_rerun.js'
 import { welcomeLinks } from './pydevices/welcome_links.js'
 import { resolveGalleryExample, rawStageGalleryExample } from './pydevices/gallery.js'
 import { getSetting, onSettingChange, updateSetting } from './settings.js'
@@ -1916,8 +1916,8 @@ let warnedNoSoftReset = false
 let tracebackEditor
 
 async function openTracebackFrame(frame) {
-    if (!frame || frame.file.startsWith('<')) return
-    const path = frame.file.startsWith('/') ? frame.file : '/' + frame.file
+    const path = tracebackPath(frame?.file)
+    if (!path) return
     if (path !== editorFn) await fileClick(path)
     if (path !== editorFn || !editor) return
     if (tracebackEditor && tracebackEditor !== editor) clearTraceback(tracebackEditor)
@@ -1947,14 +1947,14 @@ export async function runCurrentFile() {
     return runScript()
 }
 
-function runScript(script) {
+function runScript(path) {
     const runPort = port
-    const run = runPythonFile(runPort, script)
+    const run = runPythonFile(runPort, path)
     rememberSimulatorRun(runPort, run)
     return run
 }
 
-async function runPythonFile(runPort, script) {
+async function runPythonFile(runPort, rerunPath) {
     term.write('\r\n')
     if (tracebackEditor) clearTraceback(tracebackEditor)
     tracebackEditor = null
@@ -1975,10 +1975,10 @@ async function runPythonFile(runPort, script) {
     setRunMode(true)
     let raw
     try {
-        raw = await MpRawMode.begin(port, soft_reboot)
+        raw = await MpRawMode.begin(runPort, soft_reboot)
     } catch (err) {
         setRunMode(false)
-        const path = script?.path ?? editorFn
+        const path = rerunPath ?? editorFn
         console.error(`Could not run ${path}:`, err)
         toastr.error(`Could not run ${path}: ${err.message}`)
         /* Callers such as the control client still learn the run failed;
@@ -1989,9 +1989,12 @@ async function runPythonFile(runPort, script) {
     try {
         const emit = true
         await sleep(10)
-        const current = script ?? { path: editorFn, source: editor.state.doc.toString() }
-        const { path, source } = current
-        rememberSimulatorScript(runPort, current)
+        const path = rerunPath ?? editorFn
+        const tab = rerunPath ? getTabEditorElement(path) : null
+        const view = rerunPath ? tab && getEditorFromElement(tab) : editor
+        const source = view ? view.state.doc.toString() : decodeText(await raw.readFile(path))
+        if (source === null) throw new Error(`Cannot run ${path}: the source is not UTF-8`)
+        rememberSimulatorFile(runPort, path)
         /* Run as the file it is, not as text pasted at the prompt. A program on
            a board knows where it is - MicroPython sets __file__ when it runs
            main.py or imports a module - and one that finds the modules beside
@@ -2050,7 +2053,7 @@ async function runPythonFile(runPort, script) {
             await openTracebackFrame(frames.at(-1))
         } catch (err) {
             console.debug('Cannot open traceback source', err)
-            await openTracebackFrame(frames.find(frame => frame.file === editorFn))
+            await openTracebackFrame(frames.find(frame => tracebackPath(frame.file) === editorFn))
         }
         return
     }

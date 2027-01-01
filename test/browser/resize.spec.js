@@ -7,6 +7,8 @@ test('changing resolution resets the VM and reruns the last file', async ({ page
     expect(await canvasSize(page)).toEqual({ width: 320, height: 480 })
 
     await runFile(page, '00_touch_paint.py')
+    await page.locator('.editor-tab-pane.active .cm-content').press('Control+End')
+    await page.keyboard.insertText('\nprint("Current buffer after resize")\n')
 
     await page.selectOption('#sim-resolution', '240x240-round')
     await expect(page.locator('#xterm')).toContainText('MPY: soft reboot', { timeout: 20_000 })
@@ -16,6 +18,7 @@ test('changing resolution resets the VM and reruns the last file', async ({ page
 
     const afterReboot = async () => (await terminalText(page)).split('MPY: soft reboot').at(-1)
     await expect.poll(afterReboot).toContain('Drag on the display to paint')
+    await expect.poll(afterReboot).toContain('Current buffer after resize')
     expect(await afterReboot()).not.toContain('Traceback')
 })
 

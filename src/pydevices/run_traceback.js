@@ -59,6 +59,16 @@ export function registerTracebackLinks(term, openFrame) {
     })
 }
 
+export function tracebackPath(file) {
+    if (!file || file.startsWith('<')) return null
+    const path = []
+    for (const part of file.split('/')) {
+        if (part === '..') path.pop()
+        else if (part && part !== '.') path.push(part)
+    }
+    return path.length ? '/' + path.join('/') : null
+}
+
 // Raw REPL puts stdout and stderr on either side of a Ctrl-D separator.
 export function runOutput(write, wrapperLine) {
     let stderr = null

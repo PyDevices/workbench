@@ -10,8 +10,8 @@ function session(port) {
     return sessions.get(port)
 }
 
-export function rememberSimulatorScript(port, script) {
-    if (port.isSimulator) session(port).script = script
+export function rememberSimulatorFile(port, path) {
+    if (port.isSimulator) session(port).path = path
 }
 
 export function rememberSimulatorRun(port, run) {
@@ -46,5 +46,5 @@ export async function resizeSimulator(port, { isCurrent, restart, rerun }) {
         if (state.reset === reset) state.reset = null
     }
 
-    if (current() && state.script) await rerun(state.script)
+    if (current() && state.path) await rerun(state.path)
 }

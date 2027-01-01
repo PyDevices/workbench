@@ -19,5 +19,6 @@ PyDevices-specific code lives in new files, diffs to upstream files stay minimal
 - The `viper-tools` package the connection guides install is fetched from upstream's repository.
 - The install-button image in [Share a package](../guides/share-a-package-with-an-install-link.md) is served from upstream.
 - The environment variable that sets the site's address, `VIPER_IDE_BASE_URL`, keeps upstream's name.
+- The screenshots in these docs show ViperIDE.
 - The guides for the connection methods began as ViperIDE's documentation.
 - Version tags `v0.5.x` and `v0.6.x` in the repository are upstream's history, not Workbench releases.
