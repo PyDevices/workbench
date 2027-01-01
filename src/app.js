@@ -761,7 +761,7 @@ export async function createNewFile(path, name) {
                 const [dirname, _] = splitPath(full)
                 await raw.makePath(dirname)
             }
-            await raw.touchFile(full)
+            await raw.touchFile(full, { exclusive: true })
             // Known to be empty, and this is what puts it in the listing
             fsCache.noteWrite(full, new Uint8Array(0))
             fileTreeView.expand(parentDir(full))
