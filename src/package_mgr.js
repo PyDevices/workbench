@@ -191,16 +191,6 @@ export async function fetchPkgReadme(name, { version=null } = {}) {
 }
 
 export async function rawInstallPkg(raw, name, { dev=null, version=null, index=null, indexName=null, pkg_info=null, pkg_json=null, prefer_source=false } = {}) {
-    // Find the first `lib` folder in sys.path
-    const lib_path = dev.sys_path.find(x => x.endsWith('/lib'))
-    if (!lib_path) {
-        throw new Error(`"lib" folder not found in sys.path`)
-    }
-    let fs_path = ''
-    if (dev.sys_path.indexOf('/flash') >= 0 || dev.sys_path.indexOf('/flash/lib') >= 0) {
-        fs_path = '/flash'
-    }
-
     if (!version) {
         [ name, version ] = splitPkgName(name)
     }
@@ -253,6 +243,13 @@ export async function rawInstallPkg(raw, name, { dev=null, version=null, index=n
         //    throw new Error(`Cannot find ${name}@${version}`, { cause: err })
         //}
     }
+
+    // omip resolves its own target. The browser installer uses the device's lib folder.
+    const lib_path = dev.sys_path.find(x => x.endsWith('/lib'))
+    if (!lib_path) {
+        throw new Error(`"lib" folder not found in sys.path`)
+    }
+    const fs_path = dev.sys_path.includes('/flash') || dev.sys_path.includes('/flash/lib') ? '/flash' : ''
 
     if (!pkg_info.name) {
         pkg_info.name = name

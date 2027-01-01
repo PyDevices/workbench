@@ -49,6 +49,14 @@ test('the Package Manager finds and installs OmniPython packages', async ({ page
     await expect(omniPackage('omnipython')).toContainText('Built in')
 
     await search.fill('ch422g')
+    // The simulator searches its working directory before its frozen modules.
+    // Temporarily make omip unavailable, as it is on a stock board.
+    await page.evaluate(() => globalThis.Module.FS.writeFile('/omip.py', 'raise ImportError\n'))
+    await list.getByTitle('Install ch422g').click()
+    await expect(page.getByText(/In Tools, choose “Install omip\.py on the device”/)).toBeVisible()
+    expect(requests).not.toContain(filePath)
+    await page.evaluate(() => globalThis.Module.FS.unlink('/omip.py'))
+
     await list.getByTitle('Install ch422g').click()
     await expect(page.getByText('Installed ch422g', { exact: true })).toBeVisible()
     expect(requests).toContain(filePath)

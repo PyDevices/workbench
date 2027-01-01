@@ -4,6 +4,8 @@
  */
 
 export const OMNIPYTHON_INDEX = 'https://lib.omnipython.org'
+const OMNIPYTHON_SEARCH_ALIASES = { gamelibs: 'gamekit' }
+const OMIP_UNAVAILABLE = 'OmniPython package installation requires omip.'
 
 export async function readFirmwarePackages(raw) {
     const output = await raw.exec(
@@ -16,15 +18,22 @@ export async function installOmniPythonPackage(raw, name, { version, preferSourc
     const packageName = JSON.stringify(name)
     const release = version ? JSON.stringify(version) : 'None'
     const mpy = preferSource ? 'False' : 'True'
-    await raw.exec(`import omip
-if omip.install(${packageName}, index=${JSON.stringify(OMNIPYTHON_INDEX)}, version=${release}, mpy=${mpy}, prompt=False) is False:
- raise OSError("Some package files could not be installed")
+    const output = await raw.exec(`try:
+ import omip
+except ImportError:
+ print(${JSON.stringify(OMIP_UNAVAILABLE)})
+else:
+ if omip.install(${packageName}, index=${JSON.stringify(OMNIPYTHON_INDEX)}, version=${release}, mpy=${mpy}, prompt=False) is False:
+  raise OSError("Some package files could not be installed")
 `, 120_000, true)
+    if (output.trim() === OMIP_UNAVAILABLE) {
+        throw new Error('In Tools, choose “Install omip.py on the device”, then try again.')
+    }
 }
 
-function matchesPackage(pkg, keywords, query) {
+function matchesPackage(pkg, keywords, alias, query) {
     return !keywords.includes('__hidden__') &&
-        [pkg.name, pkg.description ?? '', ...keywords, pkg.name === 'gamelibs' ? 'gamekit' : '']
+        [pkg.name, pkg.description ?? '', ...keywords, alias ?? '']
             .some(value => value.toLowerCase().includes(query))
 }
 
@@ -36,8 +45,12 @@ export function packageNodes(indexedPackages, firmwarePackages, query) {
         const byName = new Map()
         for (const pkg of index.index.packages) {
             const keywords = pkg.keywords ? pkg.keywords.split(',').map(x => x.trim()) : [];
-            if (!matchesPackage(pkg, keywords, query)) continue
-            const builtIn = index.name === 'OmniPython' && firmwarePackages.has(pkg.name)
+            const isOmniPython = index.url === OMNIPYTHON_INDEX
+            const alias = isOmniPython && Object.hasOwn(OMNIPYTHON_SEARCH_ALIASES, pkg.name)
+                ? OMNIPYTHON_SEARCH_ALIASES[pkg.name]
+                : null
+            if (!matchesPackage(pkg, keywords, alias, query)) continue
+            const builtIn = isOmniPython && firmwarePackages.has(pkg.name)
             byName.set(pkg.name, {
                 name: pkg.name,
                 // Indexes may list the same package name, so the key is qualified
