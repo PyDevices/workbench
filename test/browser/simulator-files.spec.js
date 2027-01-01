@@ -61,6 +61,9 @@ test('a stale simulator tab keeps the editor dirty if it cannot save', async ({ 
 })
 
 test('saving still works in the session when persistent storage is blocked', async ({ page }) => {
+    const storageWarning = page.waitForEvent('console', {
+        predicate: message => message.text().includes('Simulator files will only last for this session'),
+    })
     await page.addInitScript(() => {
         const open = IDBFactory.prototype.open
         IDBFactory.prototype.open = function (name, ...args) {
@@ -69,7 +72,8 @@ test('saving still works in the session when persistent storage is blocked', asy
         }
     })
     await page.goto('/?vm=1')
-    await expect(page.getByText(/Simulator files will only last for this session/)).toBeVisible()
+    await storageWarning
+    await expect(page.locator('#menu-file-tree').getByText('main.py', { exact: true })).toBeVisible()
     const editor = page.locator('.editor-tab-pane.active .cm-content')
     await editor.click()
     await page.keyboard.press('Control+End')
