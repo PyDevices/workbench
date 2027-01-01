@@ -1975,7 +1975,7 @@ async function runPythonFile(runPort, rerunPath) {
     setRunMode(true)
     let raw
     try {
-        raw = await MpRawMode.begin(runPort, soft_reboot)
+        raw = await MpRawMode.begin(port, soft_reboot)
     } catch (err) {
         setRunMode(false)
         const path = rerunPath ?? editorFn
