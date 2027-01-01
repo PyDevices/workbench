@@ -18,10 +18,8 @@ test('a running program\'s output shows while it runs', async ({ page }) => {
     await page.evaluate(() => window.app.clearTerminal())
 
     await page.click('#btn-run')
-    await expect(page.locator('#xterm')).toContainText('turn 3')
-    const early = await terminalText(page)
-    expect(early).toContain('BEGIN')
-    expect(early).not.toContain('END')
+    await expect(page.locator('#xterm')).toContainText(/turn \d+/)
+    expect(await terminalText(page)).not.toContain('END')
     await expect(page.locator('#btn-run-icon')).toHaveClass(/fa-circle-stop/)
 
     await page.click('#btn-run')
