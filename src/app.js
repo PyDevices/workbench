@@ -1967,14 +1967,15 @@ async function runPythonFile(runPort, { path, source }) {
         toastr.info('A soft reset would disconnect this WebREPL link, so Run skips it.')
     }
     const timeout = -1
+    let failure
     /* Run mode is entered before the session is opened rather than after: with
        'soft-reset before run' the setup is the longest and noisiest part of a run -
        an interrupt, a reboot, a banner - and everything watching the terminal has to
        know that traffic is the app's own. */
     setRunMode(true)
-    let raw, failure
+    let raw
     try {
-        raw = await MpRawMode.begin(runPort, soft_reboot)
+        raw = await MpRawMode.begin(port, soft_reboot)
     } catch (err) {
         setRunMode(false)
         console.error(`Could not run ${path}:`, err)
