@@ -7,6 +7,11 @@
     display: none;
 }
 
+#empty-device-actions {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
 @media (min-width: 900px) {
     .toolbar-label {
         display: inline;

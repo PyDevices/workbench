@@ -13,6 +13,8 @@
 
 import { MicroPythonWASM, SYSTEM_DIRS } from '../transports/vm.js'
 import { loadVFS } from '../python_utils.js'
+import { createSimulatorFiles } from './simulator_files.js'
+import { report } from '../utils.js'
 
 export { SYSTEM_DIRS }
 
@@ -178,6 +180,12 @@ export function createPyDevicesVM(opts = {}) {
         setBootSize(opts.width, opts.height)
     }
 
+    const files = createSimulatorFiles(error => report('Could not store simulator files', error))
+    let saveTimer
+    const flushFiles = (mp, required) => {
+        clearTimeout(saveTimer)
+        return mp ? files.save(mp.FS, required) : Promise.resolve()
+    }
     const port = new MicroPythonWASM(loadPyDevicesMicroPython, {
         wasmURL: runtimeURL('micropython.wasm'),
         infoType: 'PyDevices Simulator',
@@ -196,6 +204,11 @@ export function createPyDevicesVM(opts = {}) {
             } catch (err) {
                 console.warn('Examples unavailable:', err)
             }
+            await files.load(mp.FS)
+        },
+        onCommand(mp) {
+            clearTimeout(saveTimer)
+            saveTimer = setTimeout(() => flushFiles(mp), 150)
         },
         async onBoot(mp) {
             /* Read at boot, not at construction: a resize between resets has to
@@ -207,5 +220,11 @@ export function createPyDevicesVM(opts = {}) {
        comes in through the WebREPL path - the app treats it as the simulator:
        the display stage, audio, and the toolbar highlight all key off this. */
     port.isSimulator = true
+    port.saveSimulatorFiles = required => flushFiles(port.mp, required)
+    port.resetSimulatorFiles = async () => {
+        clearTimeout(saveTimer)
+        await files.reset()
+        await port.resetFilesystem()
+    }
     return port
 }

@@ -140,6 +140,7 @@ function updateDeviceUI() {
        disconnected, only the file tree is dimmed - and left clickable, since
        its placeholder doubles as a connect link. */
     const busy = isBusyState() || isInRunMode
+    QID('sim-reset-files').hidden = !port?.isSimulator
     const panelsBlocked = busy || deviceState === 'reconnecting'
     for (const id of ['menu-files', 'menu-pkg', 'menu-tools']) {
         const el = QID(id)
@@ -559,6 +560,10 @@ export async function connectDevice(type) {
     } finally {
         setBooting(false)
     }
+}
+
+export function startSimulator() {
+    if (!port && QID('boot-status').hidden) return connectDevice('sim')
 }
 
 async function bringUpPort(new_port, type) {
@@ -1301,6 +1306,7 @@ async function _raw_updateFileTree(raw) {
 
     await _raw_reconcileOpenTabs(raw, delta)
     await _raw_restoreDrafts(raw)
+    await raw.port.saveSimulatorFiles?.()
     return delta
 }
 
@@ -1787,6 +1793,12 @@ export async function saveCurrentFile() {
            records the new size too, so the refresh below finds nothing changed
            and does not offer to reload the file over what was just written. */
         await fsCache.writeFile(raw, savedFn, content)
+        try {
+            await raw.port.saveSimulatorFiles?.(true)
+        } catch (error) {
+            report('Could not store simulator files', error)
+            return
+        }
         // The buffer, not `content`: for JSON the two differ by the minifying
         fsCache.rebaseView(savedFn, savedText)
         stageDownload(savedFn)
@@ -1811,17 +1823,14 @@ async function openWelcomeTab() {
     const content = `
 # PyDevices Workbench
 
-[![GitHub Repo stars](https://img.shields.io/github/stars/PyDevices/workbench?style=flat-square&color=green)](https://github.com/PyDevices/workbench/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues-raw/PyDevices/workbench?style=flat-square&label=issues&color=green)](https://github.com/PyDevices/workbench/issues)
-[![GitHub license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](https://github.com/PyDevices/workbench)
-
 A MicroPython device workbench for [OmniPython](https://omnipython.org/):
 displays, widgets and graphics, in the browser or on real hardware.
 
 ## No board? Start with the simulator
 
-Click **Simulator** in the toolbar above. It boots a real display and file
-system right in this tab - no install, no wiring. The file tree opens with
+<button type="button" data-start-simulator>Start the simulator</button>
+
+The simulator runs a display and files in this tab. The file tree opens with
 six ready-to-run examples covering the display, touch and each OmniPython
 library:
 
@@ -1843,7 +1852,9 @@ different button.
 
 ${welcomeLinks}
 `
-    await _loadContent(fn, content, createTab(fn))
+    const pane = createTab(fn)
+    await _loadContent(fn, content, pane)
+    pane.querySelector('[data-start-simulator]')?.addEventListener('click', startSimulator)
 }
 
 /*
@@ -1910,6 +1921,29 @@ export async function reboot(mode = 'hard') {
     }
     // A reset re-runs boot.py and main.py, which can write anything
     await deviceRanCode()
+}
+
+export async function resetSimulatorFiles() {
+    const simulator = port
+    if (!simulator?.isSimulator || !portReady()) return
+
+    const dialog = QID('sim-reset-files-dialog')
+    if (dialog.open) return
+    dialog.returnValue = ''
+    dialog.showModal()
+    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }))
+    if (dialog.returnValue !== 'reset' || port !== simulator || !portReady()) return
+
+    const release = await simulator.startTransaction()
+    try {
+        await simulator.resetSimulatorFiles()
+    } catch (error) {
+        report('Could not reset simulator files', error)
+        return
+    } finally {
+        release()
+    }
+    await refreshFileTree()
 }
 
 let warnedNoSoftReset = false
@@ -2488,12 +2522,6 @@ export function applyTranslation() {
         QS('#menu-pkg-title').innerText = T('menu.package-mgr')
         QS('#menu-settings-title').innerText = T('menu.settings')
 
-        try {
-            QID('no-files').innerText = T('files.no-files')
-        } catch (_err) {
-            window.console.warn(`No ${i18next.language} translation for 'files.no-files'`)
-        }
-
         QS('#menu-line-conn').innerText = T('settings.conn')
         QS('#menu-line-editor').innerText = T('settings.editor')
         QS('#menu-line-other').innerText = T('settings.other')
@@ -2557,6 +2585,7 @@ function showOfflineReadyToast(version) {
 
     await i18next.use(LanguageDetector).init({
         fallbackLng: 'en',
+        supportedLngs: Array.from(QID('lang').options, option => option.value),
         //debug: true,
         resources: translations,
     })
