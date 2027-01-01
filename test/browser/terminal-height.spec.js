@@ -8,7 +8,7 @@ test('the terminal keeps its dragged height after reload', async ({ page }) => {
     const terminal = page.locator('#terminal-container')
     const initial = await terminal.boundingBox()
     const splitter = await page.locator('#terminal-tabs').boundingBox()
-    const x = splitter.x + splitter.width - 10
+    const x = splitter.x + splitter.width / 2
     const y = splitter.y + splitter.height / 2
 
     await page.mouse.move(x, y)

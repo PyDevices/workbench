@@ -12,10 +12,9 @@ test('a running program\'s output shows while it runs', async ({ page }) => {
             '/counting.py',
             'import time\nprint("BEGIN")\nfor i in range(100):\n    print("turn", i)\n    time.sleep_ms(100)\nprint("END")\n'
         )
-        await window.app.refreshFileTree()
+        await window.app.fileClick('/counting.py')
+        window.app.clearTerminal()
     })
-    await page.click('text=counting.py')
-    await page.evaluate(() => window.app.clearTerminal())
 
     await page.click('#btn-run')
     await expect(page.locator('#xterm')).toContainText(/turn \d+/)
