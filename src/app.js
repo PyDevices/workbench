@@ -1586,10 +1586,9 @@ async function _raw_loadFile(raw, fn) {
  *
  * A buffer with unsaved edits is never touched and never prompted about. It is
  * flagged instead, and the user resolves it by saving (their version wins) or by
- * closing and reopening the file (the device version wins). A dialog here would
- * be worse than useless: the MCP bridge answers confirm() with yes for the
- * duration of a call, so an agent writing a file would silently destroy the
- * edits it collided with.
+ * closing and reopening the file (the device version wins). MCP writes can
+ * happen unattended, so flag conflicts without waiting for a confirmation or
+ * discarding the editor's changes.
  */
 async function _raw_reconcileOpenTabs(raw, delta) {
     const gone = new Set(delta.gone)

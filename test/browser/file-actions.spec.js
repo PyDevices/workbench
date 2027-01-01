@@ -48,8 +48,13 @@ test('MCP can connect and manage files without waiting for a dialog', async ({ p
         })
     })
     const gallery = 'https://gallery.omnipython.org'
+    const readMain = () => page.evaluate(() => globalThis.Module.FS.readFile('/main.py', { encoding: 'utf8' }))
+    let originalMain
     await page.route(`${gallery}/python-files.json`, route => route.fulfill({ json: ['main.py'] }))
-    await page.route(`${gallery}/lib/examples/main.py`, route => route.fulfill({ body: '# An example from the gallery' }))
+    await page.route(`${gallery}/lib/examples/main.py`, async route => {
+        originalMain = await readMain()
+        await route.fulfill({ body: '# An example from the gallery' })
+    })
     await page.goto('/?mcp=1&example=main')
     const tree = page.locator('#menu-file-tree')
     await expect.poll(() => !!socket).toBe(true)
@@ -63,8 +68,7 @@ test('MCP can connect and manage files without waiting for a dialog', async ({ p
     await expect(page.locator('dialog[open]')).toHaveCount(0)
     await expect(page.locator('#xterm')).toContainText('>>>')
     await command(6, 'get_status', {}, { connected: true })
-    const main = await page.evaluate(() => globalThis.Module.FS.readFile('/main.py', { encoding: 'utf8' }))
-    expect(main).not.toContain('An example from the gallery')
+    expect(await readMain()).toBe(originalMain)
 
     const path = '/mcp_demo.py'
     await command(1, 'create_file', { path: '/', name: 'mcp_demo.py' })
