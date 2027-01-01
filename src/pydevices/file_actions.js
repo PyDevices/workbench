@@ -35,7 +35,11 @@ export function askForFileName(tree, path) {
         })
         input.addEventListener('keydown', event => {
             event.stopPropagation()
-            if (event.key === 'Escape') {
+            if (event.isComposing) return
+            if (event.key === 'Enter') {
+                event.preventDefault()
+                if (input.value.trim()) finish(input.value.trim())
+            } else if (event.key === 'Escape') {
                 event.preventDefault()
                 finish('')
             }

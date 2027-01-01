@@ -9,9 +9,19 @@ test('create, rename and delete from the Files panel without native dialogs', as
     await page.getByRole('button', { name: 'New file', exact: true }).click()
     const name = page.getByRole('textbox', { name: 'New file or folder name' })
     await name.fill('new_demo.py')
+    await expect(name).toBeFocused()
     await name.press('Enter')
+    await expect(name).toHaveCount(0)
     const row = tree.locator('.tree-row[data-path="/new_demo.py"]')
-    await expect(row).toBeVisible()
+    try {
+        await expect(row).toBeVisible()
+    } catch (error) {
+        await test.info().attach('notifications', {
+            body: (await page.locator('#toast-container').allTextContents()).join('\n'),
+            contentType: 'text/plain',
+        })
+        throw error
+    }
 
     await row.getByText('new_demo.py', { exact: true }).press('F2')
     const rename = row.locator('input')
