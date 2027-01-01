@@ -59,6 +59,8 @@ test('the MCP connection can create, close and remove a file without waiting for
     const path = '/mcp_demo.py'
     await command(1, 'create_file', { path: '/', name: 'mcp_demo.py' })
     await expect(tree.getByText('mcp_demo.py', { exact: true })).toBeVisible()
+    socket.send(JSON.stringify({ id: 4, method: 'create_file', params: { path: '/', name: 'mcp_demo.py' } }))
+    await expect.poll(() => replies.get(4)?.error?.message).toContain('already exists')
     const editor = page.locator('.editor-tab-pane.active .cm-content')
     await editor.click()
     await page.keyboard.insertText('print(42)')

@@ -734,7 +734,8 @@ export async function refreshFileTree() {
 export async function createNewFile(path, name) {
     if (!portReady()) return
     const device = port
-    if (name === undefined) {
+    const inline = name === undefined
+    if (inline) {
         QS('#menu-tabs [data-target="menu-files"]').click()
         const side = QID('side-menu')
         if (window.innerWidth <= 768 ? !side.classList.contains('show') : side.classList.contains('hidden')) {
@@ -752,10 +753,7 @@ export async function createNewFile(path, name) {
             fileTreeView.expand(full)
         } else {
             const full = joinPath(path, fn)
-            if (fsCache.has(full)) {
-                toastr.error(`${full} already exists`)
-                return
-            }
+            if (fsCache.has(full)) throw new Error(`${full} already exists`)
             if (fn.includes('/')) {
                 // Ensure path exists
                 const [dirname, _] = splitPath(full)
@@ -769,6 +767,7 @@ export async function createNewFile(path, name) {
         }
         await _raw_updateFileTree(raw)
     } catch (error) {
+        if (!inline) throw error
         report(`Could not create ${fn}`, error)
     } finally {
         try { await raw.end() } catch (_err) { /* device may have disconnected */ }
