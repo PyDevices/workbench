@@ -59,3 +59,24 @@ test('a stale simulator tab keeps the editor dirty if it cannot save', async ({ 
     await expect(page.getByText('File Saved', { exact: true })).toHaveCount(0)
     await expect(page.locator('#editor-tabs .tab.active .tab-title')).toHaveClass(/changed/)
 })
+
+test('saving still works in the session when persistent storage is blocked', async ({ page }) => {
+    await page.addInitScript(() => {
+        const open = IDBFactory.prototype.open
+        IDBFactory.prototype.open = function (name, ...args) {
+            if (name === 'pydevices-simulator') throw new DOMException('Storage is blocked', 'SecurityError')
+            return open.call(this, name, ...args)
+        }
+    })
+    await page.goto('/?vm=1')
+    await expect(page.getByText(/Simulator files will only last for this session/)).toBeVisible()
+    const editor = page.locator('.editor-tab-pane.active .cm-content')
+    await editor.click()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.insertText('\n# Saved without IndexedDB\n')
+    await page.getByRole('button', { name: 'Save file' }).click()
+    await expect(page.getByText('File Saved', { exact: true })).toBeVisible()
+    await expect(page.locator('#editor-tabs .tab.active .tab-title')).not.toHaveClass(/changed/)
+    const saved = await page.evaluate(() => globalThis.Module.FS.readFile('/main.py', { encoding: 'utf8' }))
+    expect(saved).toContain('# Saved without IndexedDB')
+})

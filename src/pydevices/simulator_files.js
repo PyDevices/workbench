@@ -66,8 +66,10 @@ function openFilesDatabase() {
 
 const STORAGE_KEY = 'saved'
 
+class SimulatorFilesConflict extends Error {}
+
 export function createSimulatorFiles(onError) {
-    let db, defaults, saved, revision, storageError
+    let db, defaults, saved, revision
     let pending = Promise.resolve()
     let warned = false
 
@@ -91,8 +93,9 @@ export function createSimulatorFiles(onError) {
         } catch (error) {
             db?.close()
             db = null
-            storageError = error
-            warn(error)
+            warn(new Error('Simulator files will only last for this session. Browser storage is unavailable.', {
+                cause: error,
+            }))
         }
         saved = snapshotFS(fs, '/', HIDDEN_ROOTS)
     }
@@ -106,7 +109,7 @@ export function createSimulatorFiles(onError) {
             let conflict
             request.onsuccess = () => {
                 if (request.result?.revision !== revision) {
-                    conflict = new Error('Simulator files changed in another tab. Reload before saving again.')
+                    conflict = new SimulatorFilesConflict('Simulator files changed in another tab. Reload before saving again.')
                     tx.abort()
                     return
                 }
@@ -122,8 +125,16 @@ export function createSimulatorFiles(onError) {
             const current = snapshotFS(fs, '/', HIDDEN_ROOTS)
             const delta = difference(saved, current)
             if (!delta.dirs.length && !delta.files.length && !delta.removed.length) return
-            if (!db) throw storageError
-            await write(difference(defaults, current))
+            if (db) {
+                try {
+                    await write(difference(defaults, current))
+                } catch (error) {
+                    if (error instanceof SimulatorFilesConflict) throw error
+                    warn(new Error('Browser storage could not save the file changes. They are still in this session.', {
+                        cause: error,
+                    }))
+                }
+            }
             saved = current
         })
         pending = required ? writeFiles.catch(() => {}) : writeFiles.catch(warn)
