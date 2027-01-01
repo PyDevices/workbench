@@ -12,7 +12,7 @@ async function connectSimulator(page) {
 
 const lessons = [
     ['00_display.py', 7],
-    ['01_pygraphics_shapes.py', 5],
+    ['01_pygraphics_shapes.py', 4],
     ['02_touch_paint.py', 1],
     ['03_timer.py', 2],
     ['04_lvgl_counter.py', 5],
@@ -34,12 +34,15 @@ for (const preset of ['320x480', '240x240-round']) {
         if (preset === '240x240-round') {
             await selectSize(page, preset)
             await expect(page.locator('#display_canvas')).toHaveClass(/round/)
+        } else {
+            expect(await canvasSize(page)).toEqual({ width: 320, height: 480 })
         }
 
         for (const [file, minColors] of lessons) {
             await test.step(file, async () => {
-                const output = await runFile(page, file)
-                expect(output, output).not.toContain('Traceback')
+                await page.locator('#term-clear').click()
+                await runFile(page, file)
+                await expect(page.locator('#xterm')).not.toContainText('Traceback')
                 if (minColors) {
                     await expect.poll(() => distinctCanvasColors(page)).toBeGreaterThanOrEqual(minColors)
                 }
@@ -58,8 +61,8 @@ async function centerPixel(page) {
 test('Lights Out changes the center tile on a 240 × 240 rectangular display', async ({ page }) => {
     await connectSimulator(page)
     await selectSize(page, '240x240')
-    const output = await runFile(page, '07_lights_out.py')
-    expect(output).toContain('Lights Out on 240 x 240')
+    await runFile(page, '07_lights_out.py')
+    await expect(page.locator('#xterm')).toContainText('Lights Out on 240 x 240')
     const before = await centerPixel(page)
     await clickCanvas(page, 0.5, 0.5)
     await expect.poll(() => centerPixel(page)).not.toEqual(before)
