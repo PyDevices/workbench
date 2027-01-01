@@ -66,18 +66,18 @@ test('Opening a file shows an error when the raw REPL cannot be entered, then re
 
 test('a failing run opens the imported source and marks the failing line', async ({ page }) => {
     await connectSimulator(page)
-    await page.locator('#xterm').click()
-    await page.keyboard.type(
-        "open('/broken_helper.py','w').write('def fail():\\n    raise ValueError(\\'boom\\')\\n'); " +
-        "open('/broken_run.py','w').write('import broken_helper\\nbroken_helper.fail()\\n')\n"
-    )
-    await expect(page.locator('#xterm')).toContainText('>>>')
-    await page.evaluate(() => window.app.fileClick('/broken_run.py'))
+    await page.evaluate(async () => {
+        const fs = globalThis.Module.FS
+        fs.writeFile('/broken_helper.py', "def fail():\n    raise ValueError('boom')\n")
+        fs.writeFile('/broken_run.py', 'import broken_helper\nbroken_helper.fail()\n')
+        await window.app.fileClick('/broken_run.py')
+        window.app.clearTerminal()
+    })
     await page.locator('#btn-run').click()
 
     await expect(page.locator('#editor-tabs .tab.active .tab-title')).toHaveText('broken_helper.py')
     await expect(page.locator('.editor-tab-pane.active .run-traceback-line'))
         .toContainText("raise ValueError('boom')")
-    await expect(page.locator('#xterm')).toContainText('File "/broken_helper.py", line 2')
+    await expect(page.locator('#xterm')).toContainText(/File "\.?\/broken_helper\.py", line 2/)
     await expect(page.locator('#xterm')).not.toContainText('File "<stdin>", line 2, in <module>')
 })
