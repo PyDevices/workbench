@@ -14,12 +14,14 @@ test('a fresh simulator lists only the examples, main.py and an empty lib/', asy
     const paths = await rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-path')))
     expect(paths.sort()).toEqual([
         '/',
-        '/00_touch_paint.py',
-        '/01_lvgl_counter.py',
-        '/02_lvgl_thermostat.py',
-        '/03_pdwidgets_dashboard.py',
-        '/04_pygraphics_shapes.py',
-        '/05_displaydev_raw.py',
+        '/00_display.py',
+        '/01_pygraphics_shapes.py',
+        '/02_touch_paint.py',
+        '/03_timer.py',
+        '/04_lvgl_counter.py',
+        '/05_lvgl_thermostat.py',
+        '/06_sound.py',
+        '/07_lights_out.py',
         '/lib',
         '/main.py',
     ])

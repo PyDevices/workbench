@@ -16,7 +16,7 @@ test('repeated resets while a display program is running do not crash the tab', 
 
     for (let cycle = 0; cycle < 4; cycle++) {
         await test.step(`cycle ${cycle + 1}`, async () => {
-            await runFile(page, '00_touch_paint.py')
+            await runFile(page, '02_touch_paint.py')
             await page.click('#btn-reset-soft')
             await expect(page.locator('#xterm')).toContainText('MPY: soft reboot', { timeout: 20_000 })
         })

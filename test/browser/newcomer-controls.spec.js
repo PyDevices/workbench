@@ -12,7 +12,7 @@ test('the simulator file tree omits the placeholder filesystem capacity', async 
 
 test('only unsaved files show the change dot', async ({ page }) => {
     await connectSimulator(page)
-    const file = page.locator('#menu-file-tree a[data-action="open"][data-path="/00_touch_paint.py"]')
+    const file = page.locator('#menu-file-tree a[data-action="open"][data-path="/02_touch_paint.py"]')
     await file.click()
     const marker = () => file.evaluate(node => getComputedStyle(node, '::after').content)
     await expect.poll(marker).toBe('none')
