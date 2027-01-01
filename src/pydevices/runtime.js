@@ -36,7 +36,7 @@ export function setBootSize(width, height) {
     bootSize = { width, height }
 }
 
-// The runtime is ~6 MB, so it is fetched on first connect rather than bundled.
+// The app fetches the Wasm runtime on the first simulator connection.
 // The import has to survive Rollup: an IIFE bundle cannot code-split, and a
 // literal specifier would be inlined (or fail to resolve). Going through
 // new Function keeps the import opaque to the bundler and runs it as a real

@@ -1,0 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: 2027 PyDevices
+ * SPDX-License-Identifier: MIT
+ */
+
+.cm-line.run-traceback-line {
+    background-color: rgb(220 70 70 / 20%);
+}

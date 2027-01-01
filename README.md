@@ -14,7 +14,7 @@ Press the simulator button, then type these lines at the `>>>` prompt:
 
 ```python
 >>> from board_config import display_drv
-Initializing WasmDisplay...
+displaydev: Initializing WasmDisplay...
 WasmDisplay: initialized.
 >>> import pygraphics as pg
 >>> from palettes import get_palette

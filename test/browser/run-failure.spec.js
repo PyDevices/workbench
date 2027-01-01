@@ -63,3 +63,23 @@ test('Opening a file shows an error when the raw REPL cannot be entered, then re
     await page.evaluate(() => { globalThis.__dropVmOutput = false })
     await runFile(page, '00_touch_paint.py')
 })
+
+test('a failing run opens the imported source and marks the failing line', async ({ page }) => {
+    await connectSimulator(page)
+    await page.evaluate(async () => {
+        const fs = globalThis.Module.FS
+        fs.writeFile('/broken_helper.py', "def fail():\n    raise ValueError('boom')\n")
+        fs.writeFile('/broken_run.py', 'import broken_helper\nbroken_helper.fail()\n')
+        await window.app.fileClick('/broken_helper.py')
+        await window.app.fileClick('/broken_run.py')
+        window.app.clearTerminal()
+    })
+    await page.locator('#btn-run').click()
+
+    await expect(page.locator('#editor-tabs .tab.active .tab-title')).toHaveText('broken_helper.py')
+    await expect(page.locator('#editor-tabs .tab-title').filter({ hasText: 'broken_helper.py' })).toHaveCount(1)
+    await expect(page.locator('.editor-tab-pane.active .run-traceback-line'))
+        .toContainText("raise ValueError('boom')")
+    await expect(page.locator('#xterm')).toContainText(/File "\.?\/broken_helper\.py", line 2/)
+    await expect(page.locator('#xterm')).not.toContainText('File "<stdin>", line 2, in <module>')
+})

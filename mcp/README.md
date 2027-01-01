@@ -1,5 +1,9 @@
 # ViperIDE MCP Server
 
+The releases and npm package below are for upstream ViperIDE. To build the
+server against this checkout of PyDevices Workbench, follow the
+[Workbench development instructions](../CONTRIBUTING.md#mcp-server).
+
 An MCP (Model Context Protocol) server that gives Claude full remote control of [ViperIDE](https://viper-ide.org), a MicroPython/CircuitPython IDE. The IDE opens in your browser for direct interaction while Claude simultaneously controls it via MCP tools.
 
 ## Architecture

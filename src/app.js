@@ -11,6 +11,8 @@ import 'toastr/build/toastr.css'
 import './app_common.css'
 import './app.css'
 import './pydevices/stage.css'
+import './pydevices/toolbar.css'
+import './pydevices/run_traceback.css'
 
 import toastr from 'toastr'
 import i18next from 'i18next'
@@ -35,6 +37,10 @@ import { SYSTEM_DIRS, visibleTree } from './emulator.js'
 import { rawInstallOmip } from './pydevices/omip.js'
 import { createPyDevicesVM, enableSimulatorAudio, armSimulatorAudio, disarmSimulatorAudio } from './pydevices/runtime.js'
 import { showDeviceStage, hideDeviceStage, initDeviceStage, onDisplayResize, getDisplayConfig, beginStageDrag } from './pydevices/stage.js'
+import { beginTerminalDrag, restoreTerminalHeight } from './pydevices/terminal_height.js'
+import { clearTraceback, registerTracebackLinks, revealTraceback, runOutput, tracebackPath } from './pydevices/run_traceback.js'
+import { rememberSimulatorRun, rememberSimulatorFile, resizeSimulator } from './pydevices/simulator_rerun.js'
+import { welcomeLinks } from './pydevices/welcome_links.js'
 import { resolveGalleryExample, rawStageGalleryExample } from './pydevices/gallery.js'
 import { getSetting, onSettingChange, updateSetting } from './settings.js'
 import { renderMarkdown } from './markdown.js'
@@ -42,7 +48,7 @@ import { renderMarkdown } from './markdown.js'
 import { splitPath, joinPath, sleep, fetchJSON, escapeCSS, sizeFmt, report } from './utils.js'
 import { getCssPropertyValue, QSA, QS, QID, iOS,
          sanitizeHTML, indicateActivity, setupTabs,
-         readDroppedFiles, trackDrag } from './utils_browser.js'
+         readDroppedFiles } from './utils_browser.js'
 
 import { TreeView, parentDir, TREE_DRAG_TYPE } from './tree_view.js'
 import fsCache from './fs_cache.js'
@@ -52,7 +58,7 @@ import { initControlClient } from './control_client.js'
 
 import { library, dom } from '@fortawesome/fontawesome-svg-core'
 import { faUsb, faBluetoothB } from '@fortawesome/free-brands-svg-icons'
-import { faLink, faBars, faDownload, faCirclePlay, faCircleStop, faFolder, faFile, faFileCircleExclamation, faCubes, faGear,
+import { faLink, faBars, faFloppyDisk, faCirclePlay, faCircleStop, faFolder, faFile, faFileCircleExclamation, faCubes, faGear,
          faCube, faTools, faSliders, faCircleInfo, faStar, faExpand, faCertificate,
          faPlug, faArrowUpRightFromSquare, faTerminal, faBug, faGaugeHigh,
          faTrashCan, faArrowsRotate, faPowerOff, faPlus, faXmark,
@@ -61,7 +67,7 @@ import { faLink, faBars, faDownload, faCirclePlay, faCircleStop, faFolder, faFil
 import { faMessage, faCircleDown } from '@fortawesome/free-regular-svg-icons'
 
 library.add(faUsb, faBluetoothB)
-library.add(faLink, faBars, faDownload, faCirclePlay, faCircleStop, faFolder, faFile, faFileCircleExclamation, faCubes, faGear,
+library.add(faLink, faBars, faFloppyDisk, faCirclePlay, faCircleStop, faFolder, faFile, faFileCircleExclamation, faCubes, faGear,
          faCube, faTools, faSliders, faCircleInfo, faStar, faExpand, faCertificate,
          faPlug, faArrowUpRightFromSquare, faTerminal, faBug, faGaugeHigh,
          faTrashCan, faArrowsRotate, faPowerOff, faPlus, faXmark,
@@ -85,6 +91,7 @@ let isInRunMode = false
 let devInfo = null
 let connType = null
 let draftsRestored = false
+let currentRunOutput
 
 /*
  * What the device is currently good for:
@@ -509,7 +516,8 @@ async function prepareNewPort(type) {
 function wirePort(new_port) {
     new_port.onActivity(indicateActivity)
     new_port.onReceive((data) => {
-        term.write(data)
+        if (currentRunOutput?.port === new_port) currentRunOutput.output.push(data)
+        else term.write(data)
         replMonitor.feed(data)
     })
     new_port.onDisconnect(handlePortDisconnect)
@@ -1186,7 +1194,7 @@ function _updateFileTree(fs_tree, fs_stats)
         // but there is nowhere to move it to
         drag: true,
         move: false,
-        meta: `${T('files.used')} ${sizeFmt(fs_used,0)} / ${sizeFmt(fs_size,0)}`,
+        meta: port?.isSimulator ? undefined : `${T('files.used')} ${sizeFmt(fs_used,0)} / ${sizeFmt(fs_size,0)}`,
         actions: [
             { action: 'create',  title: 'Create',  icon: 'fa-solid fa-plus' },
             { action: 'refresh', title: 'Refresh', icon: `fa-solid fa-arrows-rotate${listingStale ? ' fs-stale' : ''}` },
@@ -1833,10 +1841,7 @@ different button.
 
 ## More
 
-- [OmniPython](https://omnipython.org/) — displays, widgets and graphics for MicroPython
-- [Workbench README](https://github.com/PyDevices/workbench/blob/main/README.md)
-- Built on [ViperIDE](https://github.com/vshymanskyy/ViperIDE) by Volodymyr Shymanskyy — [features](https://github.com/vshymanskyy/ViperIDE/blob/main/docs/Features.md) and [docs](https://github.com/vshymanskyy/ViperIDE/tree/main/docs)
-
+${welcomeLinks}
 `
     await _loadContent(fn, content, createTab(fn))
 }
@@ -1908,6 +1913,17 @@ export async function reboot(mode = 'hard') {
 }
 
 let warnedNoSoftReset = false
+let tracebackEditor
+
+async function openTracebackFrame(frame) {
+    const path = tracebackPath(frame?.file)
+    if (!path) return
+    if (path !== editorFn) await fileClick(path)
+    if (path !== editorFn || !editor) return
+    if (tracebackEditor && tracebackEditor !== editor) clearTraceback(tracebackEditor)
+    revealTraceback(editor, frame.line)
+    tracebackEditor = editor
+}
 
 export async function runCurrentFile() {
     if (!port || deviceState === 'reconnecting') {
@@ -1928,16 +1944,30 @@ export async function runCurrentFile() {
         return
     }
 
+    return runScript()
+}
+
+function runScript(path) {
+    const runPort = port
+    const run = runPythonFile(runPort, path)
+    rememberSimulatorRun(runPort, run)
+    return run
+}
+
+async function runPythonFile(runPort, rerunPath) {
     term.write('\r\n')
+    if (tracebackEditor) clearTraceback(tracebackEditor)
+    tracebackEditor = null
 
     /* A WebREPL board stops serving its socket when the interpreter restarts, and the
        user would be left disconnected with a file half run. */
-    const soft_reboot = getSetting('auto-soft-reset') && !port.softResetEndsLink
-    if (getSetting('auto-soft-reset') && port.softResetEndsLink && !warnedNoSoftReset) {
+    const soft_reboot = getSetting('auto-soft-reset') && !runPort.softResetEndsLink
+    if (getSetting('auto-soft-reset') && runPort.softResetEndsLink && !warnedNoSoftReset) {
         warnedNoSoftReset = true
         toastr.info('A soft reset would disconnect this WebREPL link, so Run skips it.')
     }
     const timeout = -1
+    let failure
     /* Run mode is entered before the session is opened rather than after: with
        'soft-reset before run' the setup is the longest and noisiest part of a run -
        an interrupt, a reboot, a banner - and everything watching the terminal has to
@@ -1948,8 +1978,9 @@ export async function runCurrentFile() {
         raw = await MpRawMode.begin(port, soft_reboot)
     } catch (err) {
         setRunMode(false)
-        console.error(`Could not run ${editorFn}:`, err)
-        toastr.error(`Could not run ${editorFn}: ${err.message}`)
+        const path = rerunPath ?? editorFn
+        console.error(`Could not run ${path}:`, err)
+        toastr.error(`Could not run ${path}: ${err.message}`)
         /* Callers such as the control client still learn the run failed;
            the page-wide rejection handler skips what was already shown. */
         err.reported = true
@@ -1958,6 +1989,12 @@ export async function runCurrentFile() {
     try {
         const emit = true
         await sleep(10)
+        const path = rerunPath ?? editorFn
+        const tab = rerunPath ? getTabEditorElement(path) : null
+        const view = rerunPath ? tab && getEditorFromElement(tab) : editor
+        const source = view ? view.state.doc.toString() : decodeText(await raw.readFile(path))
+        if (source === null) throw new Error(`Cannot run ${path}: the source is not UTF-8`)
+        rememberSimulatorFile(runPort, path)
         /* Run as the file it is, not as text pasted at the prompt. A program on
            a board knows where it is - MicroPython sets __file__ when it runs
            main.py or imports a module - and one that finds the modules beside
@@ -1965,44 +2002,60 @@ export async function runCurrentFile() {
            says so too. The raw REPL names every block it runs "<stdin>", so the
            name has to be set from inside the block; compiling under the real
            name also puts it, with the right line numbers, in any traceback. */
-        const source = editor.state.doc.toString()
         /* A script's own folder is on the path when it runs, as it is for
            `python file.py` on a computer: a file of a package (a gallery
            example under /lib/<name>/) then finds its siblings, which the
            package's __init__ would otherwise have put there. The root is
            left alone, as it is already searched. */
-        const [runDir] = splitPath(editorFn)
+        const [runDir] = splitPath(path)
         const onPath = runDir
             ? `import sys\nif ${reprStr('/' + runDir)} not in sys.path: sys.path.insert(0, ${reprStr('/' + runDir)})\n`
             : ''
-        const asFile = `${onPath}__file__ = ${reprStr(editorFn)}\nexec(compile(${reprStr(source)}, __file__, 'exec'))\n`
-        await raw.exec(asFile, timeout, emit)
+        const asFile = `${onPath}__file__ = ${reprStr(path)}\nexec(compile(${reprStr(source)}, __file__, 'exec'))\n`
+        const wrapperLine = onPath ? 4 : 2
+        const output = runOutput(data => term.write(data), wrapperLine)
+        currentRunOutput = { port: runPort, output }
+        try {
+            await raw.exec(asFile, timeout, emit)
+        } finally {
+            if (currentRunOutput?.output === output) currentRunOutput = null
+            output.flush()
+        }
     } catch (err) {
         if (err.message.includes('KeyboardInterrupt')) {
             // Interrupted manually
         } else {
-            const backtrace = parseStackTrace(err.message)
-            if (backtrace) {
-                console.log(backtrace)
-            }
-            toastr.error(sanitizeHTML(backtrace.summary), backtrace.type)
-            return
+            failure = parseStackTrace(err.message) ?? { summary: err.message, frames: [] }
+            toastr.error(sanitizeHTML(failure.summary), failure.type)
         }
     } finally {
-        port.emit = false
+        runPort.emit = false
         try { await raw.end() } catch (_err) { /* device may have disconnected */ }
         setRunMode(false)
-        term.write('\r\n' + getActivePrompt())
-        await deviceRanCode({ mayRefresh: true })
+        if (port === runPort) {
+            term.write('\r\n' + getActivePrompt())
+            await deviceRanCode({ mayRefresh: true })
+        }
         /* The run drove the board through raw mode and back out to a prompt, so it is
            listening - whatever decided otherwise while it was in flight was reading
            the app's own traffic. Undone here because the only other way out of a busy
            state is fresh terminal traffic for the monitor to notice, and a board
            sitting quietly at a prompt produces none: it would take the user pressing
            Stop, on a board that was never running anything. */
-        if (port && deviceState !== 'reconnecting' && isBusyState()) {
+        if (port === runPort && deviceState !== 'reconnecting' && isBusyState()) {
             await completeDeviceInit()
         }
+    }
+    if (port !== runPort) return
+    if (failure) {
+        const frames = failure.frames.filter(frame => !frame.file.startsWith('<'))
+        try {
+            await openTracebackFrame(frames.at(-1))
+        } catch (err) {
+            console.debug('Cannot open traceback source', err)
+            await openTracebackFrame(frames.find(frame => tracebackPath(frame.file) === editorFn))
+        }
+        return
     }
     // Success
     analytics.track('Script Run')
@@ -2541,12 +2594,18 @@ function showOfflineReadyToast(version) {
         if (connType === 'sim' && port) {
             const { width, height } = getDisplayConfig()
             toastr.info(`Restarting the simulator at ${width} × ${height}`)
-            reboot('soft')
+            const resizingPort = port
+            return resizeSimulator(resizingPort, {
+                isCurrent: () => port === resizingPort,
+                restart: () => reboot('soft'),
+                rerun: runScript,
+            }).catch(err => report('Cannot resize the simulator', err))
         }
     })
 
     setupTabs(QID('side-menu'))
     setupTabs(QID('terminal-container'))
+    restoreTerminalHeight(QID('terminal-container'))
 
     toastr.options.preventDuplicates = true;
 
@@ -2633,6 +2692,7 @@ function showOfflineReadyToast(version) {
     fitAddon.fit()
 
     term.loadAddon(new WebLinksAddon())
+    registerTracebackLinks(term, frame => openTracebackFrame(frame).catch(err => report('Cannot open traceback source', err)))
 
     addEventListener('resize', (_event) => {
         fitAddon.fit()
@@ -2825,11 +2885,7 @@ checkForUpdates()
  */
 
 export function initDrag(e) {
-    const terminalContainer = QID('terminal-container')
-    const startHeight = parseInt(document.defaultView.getComputedStyle(terminalContainer).height, 10)
-    trackDrag(e, (_dx, dy) => {
-        terminalContainer.style.height = Math.max(startHeight - dy, 50) + 'px'
-    })
+    beginTerminalDrag(e, QID('terminal-container'))
 }
 
 export function initStageDrag(e) {

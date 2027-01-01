@@ -47,6 +47,8 @@ export async function runFile(page, filename) {
     page.on('pageerror', onPageError)
 
     await page.click(`text=${filename}`)
+    await expect(page.locator('#editor-tabs .tab.active .tab-title')).toHaveText(filename)
+    await expect(page.locator('.editor-tab-pane.active .cm-editor')).toBeVisible()
     const before = await terminalText(page)
     await page.click('#btn-run')
 
