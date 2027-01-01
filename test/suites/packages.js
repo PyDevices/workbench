@@ -82,6 +82,7 @@ describe('Packages', () => {
 
     it('package indexes load', async () => {
         const indexes = await pm.getPkgIndexes()
+        assert.strictEqual(indexes[0].name, 'OmniPython')
         assert(indexes.length >= 2, `expected at least 2 indexes, got ${indexes.length}`)
         for (const idx of indexes) {
             assert(idx.index.packages.length > 0, `index ${idx.name} is empty`)
@@ -104,8 +105,8 @@ describe('Packages', () => {
         assert.strictEqual(pkg, null)
     })
 
-    it('getPkgInfo describes an indexed package without a device', async () => {
-        const [pkg_info, pkg_json] = await pm.getPkgInfo('viper-tools')
+    it('getPkgInfo describes a package URL without a device', async () => {
+        const [pkg_info, pkg_json] = await pm.getPkgInfo('github:vshymanskyy/ViperIDE/packages/viper-tools')
         assert(pkg_info, 'viper-tools could not be resolved')
         assert(pkg_info.urls?.length, 'viper-tools lists no urls')
         assert.include(pkg_json, 'viper-tools/package.json')
@@ -214,9 +215,10 @@ print(base64.b64encode(b'ViperIDE').decode())
         })
     })
 
-    it('installs from the featured (v3.viper-ide) index', async () => {
+    it('installs from a package directory URL', async () => {
         await withLib(ctx.port, async (raw) => {
-            await pm.rawInstallPkg(raw, 'viper-tools', { dev, prefer_source: true })
+            await pm.rawInstallPkg(raw, 'github:vshymanskyy/ViperIDE/packages/viper-tools',
+                { dev, prefer_source: true })
             const names = await listNames(raw, libPath)
             for (const expected of ['web_repl.py', 'ble_nus.py']) {
                 assert(names.includes(expected), `${expected} missing; lib holds ${names.join(', ')}`)

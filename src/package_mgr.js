@@ -8,10 +8,11 @@
 
 import { fetchJSON, fetchText, fetchArrayBuffer, splitPath } from './utils.js'
 import { compilePython } from './python_utils.js'
+import { OMNIPYTHON_INDEX, installOmniPythonPackage } from './pydevices/package_index.js'
 
 const MIP_INDEXES = [{
-    name: 'featured',
-    url:  'https://vsh.pp.ua/mip-featured',
+    name: 'OmniPython',
+    url: OMNIPYTHON_INDEX,
 },{
     name: 'micropython-lib',
     url:  'https://micropython.org/pi/v2',
@@ -109,8 +110,9 @@ export async function getPkgIndexes() {
     return MIP_INDEXES
 }
 
-export async function findPkg(name) {
+export async function findPkg(name, indexName) {
     for (const index of await getPkgIndexes()) {
+        if (indexName && index.name !== indexName) continue
         for (const pkg of index.index.packages) {
             if (pkg.name === name) {
                 return [index, pkg]
@@ -188,7 +190,7 @@ export async function fetchPkgReadme(name, { version=null } = {}) {
     }
 }
 
-export async function rawInstallPkg(raw, name, { dev=null, version=null, index=null, pkg_info=null, pkg_json=null, prefer_source=false } = {}) {
+export async function rawInstallPkg(raw, name, { dev=null, version=null, index=null, indexName=null, pkg_info=null, pkg_json=null, prefer_source=false } = {}) {
     // Find the first `lib` folder in sys.path
     const lib_path = dev.sys_path.find(x => x.endsWith('/lib'))
     if (!lib_path) {
@@ -208,8 +210,12 @@ export async function rawInstallPkg(raw, name, { dev=null, version=null, index=n
     if (!pkg_info) {
         //try {
             let index_pkg;
-            [index, index_pkg] = await findPkg(name)
+            [index, index_pkg] = await findPkg(name, indexName)
             if (index_pkg) {  // Found in index
+                if (index.url === OMNIPYTHON_INDEX) {
+                    await installOmniPythonPackage(raw, name, { version, preferSource: prefer_source })
+                    return { name, version }
+                }
                 if (index.index.v === 2) {
                     const mpy_majour = prefer_source ? 'py' : dev.mpy_ver
                     pkg_json = rewriteUrl(`${index.url}/package/${mpy_majour}/${name}/${version_spec}.json`)

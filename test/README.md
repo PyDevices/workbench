@@ -74,7 +74,7 @@ package manager a device descriptor whose `sys.path` points there - **the board'
   plus quoted and unicode *directory* names, and case-collision behaviour.
 - **Files / hostile names** - names containing characters `pyStr()` does not escape.
 - **Packages** - index loading, `findPkg`, source and precompiled `.mpy` installs from
-  micropython-lib, nested module directories, the `v3.viper-ide` featured index, direct
+  micropython-lib, nested module directories, package directory URLs, direct
   `github:` URLs, dependency resolution (both `"name"` and `["name", "ver"]` forms),
   reinstalls, and the error paths.
 

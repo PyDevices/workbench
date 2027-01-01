@@ -73,6 +73,8 @@
             </div>
             <div id="menu-pkg" class="tab-content">
                 <div id="menu-pkg-title">Package Manager</div>
+                <input id="package-search" type="search" aria-label="Search packages" placeholder="Search packages" oninput="app.filterPackages()">
+                <p id="package-search-empty" hidden>No matching packages</p>
                 <div id="menu-pkg-list">
                 </div>
             </div>
