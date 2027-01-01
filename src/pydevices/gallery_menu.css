@@ -1,0 +1,28 @@
+/*
+ * SPDX-FileCopyrightText: 2027 PyDevices
+ * SPDX-License-Identifier: MIT
+ */
+
+#menu-gallery-title {
+    font-weight: bold;
+}
+
+#gallery-cards ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+#gallery-cards li {
+    padding-block: 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--fg-color) 18%, transparent);
+}
+
+#gallery-cards p {
+    margin: 4px 0 8px;
+}
+
+#gallery-cards li > a {
+    display: block;
+    margin-top: 5px;
+}

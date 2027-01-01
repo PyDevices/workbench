@@ -1,0 +1,4 @@
+[
+  {"name": "paint", "title": "Paint", "description": "Paint with a mouse or a finger.", "workbench": true},
+  {"name": "piano", "title": "Piano", "description": "Play a note on the virtual keyboard.", "workbench": false}
+]
