@@ -13,6 +13,7 @@ import './app.css'
 import './pydevices/stage.css'
 import './pydevices/toolbar.css'
 import './pydevices/run_traceback.css'
+import './pydevices/gallery_menu.css'
 
 import toastr from 'toastr'
 import i18next from 'i18next'
@@ -43,6 +44,7 @@ import { clearTraceback, registerTracebackLinks, revealTraceback, runOutput, tra
 import { rememberSimulatorRun, rememberSimulatorFile, resizeSimulator } from './pydevices/simulator_rerun.js'
 import { welcomeLinks } from './pydevices/welcome_links.js'
 import { resolveGalleryExample, rawStageGalleryExample } from './pydevices/gallery.js'
+import { createGalleryMenu } from './pydevices/gallery_menu.js'
 import { getSetting, onSettingChange, updateSetting } from './settings.js'
 import { renderMarkdown } from './markdown.js'
 
@@ -65,7 +67,7 @@ import { faLink, faBars, faFloppyDisk, faCirclePlay, faCircleStop, faFolder, faF
          faTrashCan, faArrowsRotate, faPowerOff, faPlus, faXmark,
          faFolderOpen, faDisplay
        } from '@fortawesome/free-solid-svg-icons'
-import { faMessage, faCircleDown } from '@fortawesome/free-regular-svg-icons'
+import { faMessage, faCircleDown, faImages } from '@fortawesome/free-regular-svg-icons'
 
 library.add(faUsb, faBluetoothB)
 library.add(faLink, faBars, faFloppyDisk, faCirclePlay, faCircleStop, faFolder, faFile, faFileCircleExclamation, faCubes, faGear,
@@ -73,7 +75,7 @@ library.add(faLink, faBars, faFloppyDisk, faCirclePlay, faCircleStop, faFolder, 
          faPlug, faArrowUpRightFromSquare, faTerminal, faBug, faGaugeHigh,
          faTrashCan, faArrowsRotate, faPowerOff, faPlus, faXmark,
          faFolderOpen, faDisplay)
-library.add(faMessage, faCircleDown)
+library.add(faMessage, faCircleDown, faImages)
 dom.watch()
 
 function getBuildDate() {
@@ -143,7 +145,7 @@ function updateDeviceUI() {
     const busy = isBusyState() || isInRunMode
     QID('sim-reset-files').hidden = !port?.isSimulator
     const panelsBlocked = busy || deviceState === 'reconnecting'
-    for (const id of ['menu-files', 'menu-pkg', 'menu-tools']) {
+    for (const id of ['menu-files', 'menu-pkg', 'menu-gallery', 'menu-tools']) {
         const el = QID(id)
         el.classList.toggle('inert', panelsBlocked || (id === 'menu-files' && deviceState === 'disconnected'))
         el.toggleAttribute('inert', panelsBlocked)
@@ -2200,6 +2202,8 @@ export async function installPkg(pkg, { version=null, indexName=null, rawInstall
    that opened the app, or one followed into a window with nothing connected.
    Taken by the next device that comes up, so it fires once. */
 let pendingGalleryExample = null
+
+export const loadGalleryMenu = createGalleryMenu(QID('gallery-cards'), openGalleryExample)
 
 async function _raw_openGalleryExample(raw, name) {
     toastr.info(`Fetching ${name} from the gallery...`)
