@@ -45,9 +45,12 @@ test('a stale simulator tab keeps the editor dirty if it cannot save', async ({ 
     for (const tab of [page, newerTab]) {
         await tab.goto('/?vm=1')
         await expect(tab.locator('#menu-file-tree').getByText('main.py', { exact: true })).toBeVisible()
-        const editor = tab.locator('.editor-tab-pane.active .cm-content')
-        await expect(editor).toBeVisible()
-        await editor.click()
+        await expect(tab.locator('#editor-tabs .tab.active .tab-title')).toHaveText('main.py')
+    }
+
+    // Open both tabs before editing so the second boot has no draft to restore.
+    for (const tab of [page, newerTab]) {
+        await tab.locator('.editor-tab-pane.active .cm-content').click()
         await tab.keyboard.press('Control+End')
         await tab.keyboard.insertText('\n# Edit in ' + (tab === page ? 'stale' : 'newer') + ' tab\n')
     }

@@ -14,7 +14,7 @@
  * when the IDE is loaded with ?mcp query parameter.
  */
 
-import { splitPath, Mutex, escapeCSS } from './utils.js'
+import { splitPath, Mutex } from './utils.js'
 
 const utf8Decoder = new TextDecoder('utf-8', { fatal: false })
 
@@ -84,14 +84,11 @@ export function initControlClient(api) {
     async function withDialogOverrides(overrides, fn) {
         const release = await dialogMutex.acquire()
         const origPrompt = window.prompt
-        const origConfirm = window.confirm
         if (overrides.prompt !== undefined) window.prompt = () => overrides.prompt
-        if (overrides.confirm !== undefined) window.confirm = () => overrides.confirm
         try {
             return await fn()
         } finally {
             window.prompt = origPrompt
-            window.confirm = origConfirm
             release()
         }
     }
@@ -154,15 +151,13 @@ export function initControlClient(api) {
                 if (port) await api.disconnectDevice()
                 if (url && type === 'ws') window.webrepl_url = url
                 if (type === 'vm') window.webrepl_url = 'vm://default'
-                const overrides = { confirm: true }
-                if (password) overrides.prompt = password
                 // VM is connected via the 'ws' path with a vm:// webrepl_url.
                 // Fire and forget - connectDevice includes raw mode handshake which
                 // can take 20+ seconds, exceeding Claude Desktop's API timeout.
                 const connType = type === 'vm' ? 'ws' : type
                 connecting = true
                 lastConnectedDevInfo = null
-                withDialogOverrides(overrides, () => api.connectDevice(connType))
+                withDialogOverrides({ prompt: password }, () => api.connectDevice(connType, { filePrompts: false }))
                     .catch(err => {
                         connecting = false
                         pushEvent('connect_error', { error: err.message })
@@ -222,13 +217,13 @@ export function initControlClient(api) {
 
             case 'delete_file': {
                 const { path } = params
-                await withDialogOverrides({ confirm: true }, () => api.removeFile(path))
+                await api.removeFile(path, { confirmed: true })
                 return { ok: true }
             }
 
             case 'delete_dir': {
                 const { path } = params
-                await withDialogOverrides({ confirm: true }, () => api.removeDir(path))
+                await api.removeDir(path, { confirmed: true })
                 return { ok: true }
             }
 
@@ -333,18 +328,15 @@ export function initControlClient(api) {
 
             case 'create_file': {
                 const { path, name } = params
-                await withDialogOverrides({ prompt: name }, () => api.createNewFile(path))
+                await api.createNewFile(path, name ?? '')
                 return { ok: true }
             }
 
             case 'close_file': {
                 const { path } = params
-                const tab = document.querySelector(`#editor-tabs .tab[data-fn="${escapeCSS(path)}"]`)
-                if (!tab) return { ok: true, message: 'File not open' }
-                // Bypass unsaved changes confirm, then click close
-                await withDialogOverrides({ confirm: true }, () => {
-                    tab.querySelector('.menu-action').click()
-                })
+                if (!await api.closeFileTab(path, { confirmed: true })) {
+                    return { ok: true, message: 'File not open' }
+                }
                 return { ok: true }
             }
 

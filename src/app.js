@@ -25,7 +25,7 @@ import { FitAddon } from '@xterm/addon-fit'
 
 import { isStandalonePWA } from 'is-standalone-pwa';
 import { addUpdateHandler, createNewEditor, getEditorFromElement } from './editor.js'
-import { displayOpenFile, createTab, getTabFileName, getTabEditorElement } from './editor_tabs.js'
+import { displayOpenFile, createTab, getTabFileName, getTabEditorElement, closeFileTab } from './editor_tabs.js'
 import { serial as webSerialPolyfill } from 'web-serial-polyfill'
 import { WebSerial, WebBluetooth, WebSocketREPL, WebRTCTransport } from './transports/index.js'
 import { MpRawMode, getActivePrompt } from './rawmode.js'
@@ -43,6 +43,7 @@ import { beginTerminalDrag, restoreTerminalHeight } from './pydevices/terminal_h
 import { clearTraceback, registerTracebackLinks, revealTraceback, runOutput, tracebackPath } from './pydevices/run_traceback.js'
 import { rememberSimulatorRun, rememberSimulatorFile, resizeSimulator } from './pydevices/simulator_rerun.js'
 import { welcomeLinks } from './pydevices/welcome_links.js'
+import { askForFileName, confirmFileAction } from './pydevices/file_actions.js'
 import { resolveGalleryExample, rawStageGalleryExample } from './pydevices/gallery.js'
 import { createGalleryMenu } from './pydevices/gallery_menu.js'
 import { getSetting, onSettingChange, updateSetting } from './settings.js'
@@ -144,6 +145,8 @@ function updateDeviceUI() {
        its placeholder doubles as a connect link. */
     const busy = isBusyState() || isInRunMode
     QID('sim-reset-files').hidden = !port?.isSimulator
+    QID('new-file-button').hidden = !port
+    QID('new-file-button').disabled = !portReady()
     const panelsBlocked = busy || deviceState === 'reconnecting'
     for (const id of ['menu-files', 'menu-pkg', 'menu-gallery', 'menu-tools']) {
         const el = QID(id)
@@ -537,7 +540,9 @@ function setBooting(on, type) {
     }
 }
 
-export async function connectDevice(type) {
+const connectionsWithoutFilePrompts = new WeakSet()
+
+export async function connectDevice(type, { filePrompts = true } = {}) {
     if (port) {
         const msg = (deviceState === 'reconnecting') ? 'Stop reconnecting and disconnect?'
                                                      : 'Disconnect current device?'
@@ -554,6 +559,7 @@ export async function connectDevice(type) {
     try {
         const new_port = await prepareNewPort(type)
         if (!new_port) { return }
+        if (!filePrompts) connectionsWithoutFilePrompts.add(new_port)
         /* A ?vm=1 link arrives as type 'ws' but hands back the simulator; from
            here on everything - connType, the stage, audio, the button highlight -
            should treat it as what it is. */
@@ -668,7 +674,9 @@ async function completeDeviceInit() {
             const name = pendingGalleryExample
             pendingGalleryExample = null
             try {
-                await _raw_openGalleryExample(raw, name)
+                await _raw_openGalleryExample(raw, name, {
+                    confirmOverwrite: !connectionsWithoutFilePrompts.has(raw.port),
+                })
             } catch (err) {
                 report(`Cannot open ${name}`, err)
             }
@@ -728,16 +736,21 @@ export async function refreshFileTree() {
     }
 }
 
-export async function createNewFile(path) {
-    if (!portReady()) return;
-    const fn = prompt(`Creating new file inside ${path}\n` +
-                      `Please enter the name.\n` +
-                      `\n` +
-                      `Use "/" to create folders along the way:\n` +
-                      `  folder/myfile.py   - a file in a new folder\n` +
-                      `  folder/            - just the folder`)
-    if (fn == null || fn == '') return
-    const raw = await MpRawMode.begin(port)
+export async function createNewFile(path, name) {
+    if (!portReady()) return
+    const device = port
+    const inline = name === undefined
+    if (inline) {
+        QS('#menu-tabs [data-target="menu-files"]').click()
+        const side = QID('side-menu')
+        if (window.innerWidth <= 768 ? !side.classList.contains('show') : side.classList.contains('hidden')) {
+            toggleSideMenu()
+        }
+        name = await askForFileName(fileTreeView, path)
+    }
+    const fn = name?.trim()
+    if (!fn || !portReady() || port !== device) return
+    const raw = await MpRawMode.begin(device)
     try {
         if (fn.endsWith('/')) {
             const full = joinPath(path, fn.slice(0, -1))
@@ -745,27 +758,33 @@ export async function createNewFile(path) {
             fileTreeView.expand(full)
         } else {
             const full = joinPath(path, fn)
+            if (fsCache.has(full)) throw new Error(`${full} already exists`)
             if (fn.includes('/')) {
                 // Ensure path exists
                 const [dirname, _] = splitPath(full)
                 await raw.makePath(dirname)
             }
-            await raw.touchFile(full)
+            await raw.touchFile(full, { exclusive: true })
             // Known to be empty, and this is what puts it in the listing
             fsCache.noteWrite(full, new Uint8Array(0))
             fileTreeView.expand(parentDir(full))
             await _raw_loadFile(raw, full)
         }
         await _raw_updateFileTree(raw)
+    } catch (error) {
+        if (!inline) throw error
+        report(`Could not create ${fn}`, error)
     } finally {
         try { await raw.end() } catch (_err) { /* device may have disconnected */ }
     }
 }
 
-export async function removeFile(path) {
-    if (!portReady()) return;
-    if (!confirm(`Remove ${path}?`)) return
-    const raw = await MpRawMode.begin(port)
+export async function removeFile(path, { confirmed = false } = {}) {
+    if (!portReady()) return
+    const device = port
+    if (!confirmed && !await confirmFileAction(`Remove ${path}?`, 'Remove')) return
+    if (!portReady() || port !== device) return
+    const raw = await MpRawMode.begin(device)
     try {
         await raw.removeFile(path)
         fsCache.removed(path)
@@ -776,12 +795,14 @@ export async function removeFile(path) {
     }
 }
 
-export async function removeDir(path) {
-    if (!portReady()) return;
+export async function removeDir(path, { confirmed = false } = {}) {
+    if (!portReady()) return
+    const device = port
     const inside = fsCache.countUnder(path)
-    if (!confirm(inside ? `Remove ${path} and the ${inside} item(s) inside it?`
-                        : `Remove ${path}?`)) return
-    const raw = await MpRawMode.begin(port)
+    const message = inside ? `Remove ${path} and the ${inside} item(s) inside it?` : `Remove ${path}?`
+    if (!confirmed && !await confirmFileAction(message, 'Remove')) return
+    if (!portReady() || port !== device) return
+    const raw = await MpRawMode.begin(device)
     try {
         await raw.removeTree(path)
         fsCache.removedTree(path)
@@ -811,23 +832,25 @@ const fileExt = (name) => {
    it is easy to type by accident while editing a name in place. */
 export async function renamePath(src, newName) {
     if (!portReady()) return;
+    const device = port
     const [dirname, oldName] = splitPath(src)
     if (newName === oldName) return
 
     const makesPath = newName.includes('/')
     if (makesPath) {
-        if (!confirm(`"${newName}" contains "/", so this will move it into another folder ` +
-                     `(created if it does not exist yet).\n\nContinue?`)) return
+        if (!await confirmFileAction(`"${newName}" contains "/", so this will move it into another folder ` +
+                     `(created if it does not exist yet).`, 'Move')) return
     }
 
     if (!fsCache.get(src)?.isDir) {
         const base = newName.includes('/') ? newName.slice(newName.lastIndexOf('/') + 1) : newName
         const oldExt = fileExt(oldName), newExt = fileExt(base)
         if (newExt !== oldExt) {
-            if (!confirm(`This changes the file extension from "${oldExt || '(none)'}" to "${newExt || '(none)'}".\n\nContinue?`)) return
+            if (!await confirmFileAction(`This changes the file extension from "${oldExt || '(none)'}" to "${newExt || '(none)'}".`, 'Rename')) return
         }
     }
 
+    if (!portReady() || port !== device) return
     const dst = joinPath(dirname, newName)
     const [dstDir, _dstName] = splitPath(dst)
     await _movePath(src, dst, dstDir, { makesPath })
@@ -867,7 +890,10 @@ async function uploadDroppedFiles(dataTransfer, dstDir) {
     const items = dropped.map(item => Object.assign({}, item, { path: joinPath(dstDir, item.path) }))
     const files = items.filter(item => !item.dir)
     const clashes = files.filter(item => fsCache.has(item.path))
-    if (clashes.length && !confirm(`${clashes.length} of ${files.length} file(s) already exist in ${dstDir}.\nOverwrite?`)) return
+    const device = port
+    if (clashes.length && !await confirmFileAction(
+        `${clashes.length} of ${files.length} file(s) already exist in ${dstDir}.`, 'Overwrite')) return
+    if (!portReady() || port !== device) return
 
     toastr.info(`Uploading ${files.length} file(s)...`)
     let uploaded = 0
@@ -1560,10 +1586,9 @@ async function _raw_loadFile(raw, fn) {
  *
  * A buffer with unsaved edits is never touched and never prompted about. It is
  * flagged instead, and the user resolves it by saving (their version wins) or by
- * closing and reopening the file (the device version wins). A dialog here would
- * be worse than useless: the MCP bridge answers confirm() with yes for the
- * duration of a call, so an agent writing a file would silently destroy the
- * edits it collided with.
+ * closing and reopening the file (the device version wins). MCP writes can
+ * happen unattended, so flag conflicts without waiting for a confirmation or
+ * discarding the editor's changes.
  */
 async function _raw_reconcileOpenTabs(raw, delta) {
     const gone = new Set(delta.gone)
@@ -1653,11 +1678,15 @@ async function _raw_restoreDrafts(raw) {
     /* Devices that report no unique id share a bucket with every device like them,
        so the work may not be from this one. */
     if (fsCache.isAmbiguousBucket()) {
+        if (connectionsWithoutFilePrompts.has(raw.port)) {
+            toastr.info('Unsaved drafts were kept. Connect from Workbench to review them.')
+            return
+        }
         const when = new Date(Math.max(...drafts.map(d => d.ts || 0))).toLocaleString()
         const what = drafts.map(d => `  ${d.path}`).join('\n')
-        if (!confirm(`${drafts.length} unsaved file(s) from ${when}:\n\n${what}\n\n` +
-                     `This device does not report a unique id, so these may belong to ` +
-                     `another ${fsCache.bucketLabel() || 'device'} like it.\n\nRestore them?`)) {
+        if (!await confirmFileAction(`${drafts.length} unsaved file(s) from ${when}:\n\n${what}\n\n` +
+                                     `This device does not report a unique id, so these may belong to ` +
+                                     `another ${fsCache.bucketLabel() || 'device'} like it.`, 'Restore drafts')) {
             return
         }
     }
@@ -2205,14 +2234,18 @@ let pendingGalleryExample = null
 
 export const loadGalleryMenu = createGalleryMenu(QID('gallery-cards'), openGalleryExample)
 
-async function _raw_openGalleryExample(raw, name) {
+async function _raw_openGalleryExample(raw, name, { confirmOverwrite = true } = {}) {
     toastr.info(`Fetching ${name} from the gallery...`)
     const plan = await resolveGalleryExample(name)
 
     const clashes = plan.files.filter(f => fsCache.has(f.path))
-    if (clashes.length && !confirm(`${clashes.length} file(s) of ${name} already exist on the device:\n` +
+    if (clashes.length && !confirmOverwrite) {
+        toastr.info(`Open ${name} from the gallery again to review the existing files.`)
+        return
+    }
+    if (clashes.length && !await confirmFileAction(`${clashes.length} file(s) of ${name} already exist on the device:\n` +
                                    clashes.slice(0, 5).map(f => '  ' + f.path).join('\n') +
-                                   (clashes.length > 5 ? '\n  ...' : '') + '\nOverwrite?')) {
+                                   (clashes.length > 5 ? '\n  ...' : ''), 'Overwrite')) {
         return
     }
 
@@ -2731,7 +2764,9 @@ function showOfflineReadyToast(version) {
 
     window.addEventListener('keydown', (ev) => {
         // ctrlKey for Windows/Linux, metaKey for Mac
-        if (ev.ctrlKey || ev.metaKey) {
+        if (ev.altKey && ev.shiftKey && ev.code === 'KeyN' && portReady()) {
+            createNewFile('/')
+        } else if (ev.ctrlKey || ev.metaKey) {
             if (ev.shiftKey) {
                 if (ev.code == 'KeyS') {
                     saveAndCompile()
@@ -2842,7 +2877,7 @@ function showOfflineReadyToast(version) {
     if (urlParams.has('mcp')) {
         initControlClient({
             connectDevice, disconnectDevice, createNewFile,
-            removeFile, removeDir, fileClick, saveCurrentFile, runCurrentFile,
+            removeFile, removeDir, closeFileTab, fileClick, saveCurrentFile, runCurrentFile,
             reboot, clearTerminal, installPkg, MpRawMode, refreshFileTree,
             getPort: () => port,
             getEditor: () => editor,

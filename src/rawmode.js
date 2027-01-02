@@ -355,9 +355,14 @@ print('|'.join(str(x) for x in d))
     }
 
 
-    async touchFile(fn) {
-        await this.exec(`
-f=open(${pyStr(fn)},'wb')
+    async touchFile(fn, { exclusive = false } = {}) {
+        const path = pyStr(fn)
+        const check = exclusive ? `import os
+folder, _, name = ${path}.rpartition('/')
+if name in os.listdir(folder or '/'): raise OSError('File already exists')
+` : ''
+        const mode = exclusive ? 'ab' : 'wb'
+        await this.exec(`${check}f=open(${path},'${mode}')
 f.close()
 `)
     }

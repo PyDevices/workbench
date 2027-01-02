@@ -248,6 +248,12 @@ export class TreeView {
 
             this._runAction(action, path)
         })
+        this.container.addEventListener('keydown', event => {
+            const name = event.target.closest('.name[data-path]')
+            if (event.key !== 'F2' || !name || !this.onRename) return
+            event.preventDefault()
+            this._startRename(name.dataset.path)
+        })
     }
 
     _runAction(action, path) {

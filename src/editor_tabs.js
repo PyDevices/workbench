@@ -1,3 +1,4 @@
+import { confirmFileAction } from './pydevices/file_actions.js'
 import { escapeHTML, escapeCSS } from './utils.js'
 import { QSA, QS, QID } from './utils_browser.js'
 
@@ -172,18 +173,23 @@ function _tabTitle(fn) {
 }
 
 
-function _closeTab(index) {
+export async function closeFileTab(fn, { confirmed = false } = {}) {
+    const tab = QS(`#editor-tabs .tab[data-fn="${escapeCSS(fn)}"]`)
+    if (!tab) return false
+    await _closeTab(tab.dataset.tab, { confirmed })
+    return true
+}
+
+async function _closeTab(index, { confirmed = false } = {}) {
     const tabElement = QS(`#editor-tabs .tab[data-tab="${index}"]`)
     const titleElement = tabElement.querySelector(".tab-title")
-    const tabSelected = tabElement.classList.contains("active")
     const editorElement = QS(`.editor-tab-pane[data-pane="${index}"]`)
     const fn = tabElement.dataset.fn
 
-    if (titleElement.classList.contains("changed")) {
-        if (!confirm(`${fn} has unsaved changes. Close without saving?`)) {
-            return
-        }
-    }
+    if (!confirmed && titleElement.classList.contains("changed") &&
+        !await confirmFileAction(`${fn} has unsaved changes. Close without saving?`, 'Close without saving')) return
+    if (!tabElement.isConnected) return
+    const tabSelected = tabElement.classList.contains("active")
 
     let nextSelectedTab = tabElement.nextElementSibling
     if (!nextSelectedTab || nextSelectedTab.dataset.new) {
