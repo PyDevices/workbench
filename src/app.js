@@ -2647,9 +2647,8 @@ function showOfflineReadyToast(version) {
 
 
     initDeviceStage()
-    /* board_config builds the display once per interpreter, so a new size only
-       reaches a running simulator through a reset. Nothing to do when the size
-       changes with no simulator attached - the next connect boots with it. */
+    /* A running simulator resets to use the new display settings. A disconnected
+       simulator uses them the next time it boots. */
     onDisplayResize(() => {
         if (connType === 'sim' && port) {
             const { width, height } = getDisplayConfig()

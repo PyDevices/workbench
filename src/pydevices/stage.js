@@ -11,7 +11,7 @@
  */
 
 import { QID, trackDrag } from '../utils_browser.js'
-import { DEFAULT_WIDTH, DEFAULT_HEIGHT, setBootSize } from './runtime.js'
+import { DEFAULT_WIDTH, DEFAULT_HEIGHT, setBootDisplay } from './runtime.js'
 
 const STAGE_ID = 'device-stage'
 const STORAGE_KEY = 'workbench-display'
@@ -107,7 +107,7 @@ function applyConfig() {
     }
     const bezel = parts.bezel ?? QID('device-bezel')
     bezel?.classList.toggle('round', config.shape === 'round')
-    setBootSize(config.width, config.height)
+    setBootDisplay(config)
 
     const select = QID('sim-resolution')
     if (select) {
@@ -212,11 +212,12 @@ function watchViewport() {
 }
 
 /*
- * A running interpreter has already built its display, so a new size only
+ * A running interpreter may have built its display, so a new size or shape
  * reaches it through a reset - which app.js performs, since it owns the port.
  */
 function commit(next) {
-    const changed = next.width !== config.width || next.height !== config.height
+    const changed = next.width !== config.width || next.height !== config.height ||
+        next.shape !== config.shape
     config = { ...config, ...next }
     persist()
     applyConfig()

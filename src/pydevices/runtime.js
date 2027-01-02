@@ -27,15 +27,13 @@ export const DEFAULT_WIDTH = 320
 export const DEFAULT_HEIGHT = 480
 
 /*
- * The panel size the next VM will boot with. displaydev reads it from the
- * environment when board_config builds the display, which happens once per
- * interpreter - so changing it only takes effect on the next boot, and the
- * stage resets the VM to apply it.
+ * The board config reads the panel settings from the environment when it
+ * builds the display. The stage resets the VM to apply new settings.
  */
-let bootSize = { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT }
+let bootDisplay = { width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, shape: 'rect' }
 
-export function setBootSize(width, height) {
-    bootSize = { width, height }
+export function setBootDisplay({ width, height, shape = 'rect' }) {
+    bootDisplay = { width, height, shape }
 }
 
 // The app fetches the Wasm runtime on the first simulator connection.
@@ -61,8 +59,8 @@ async function loadPyDevicesMicroPython(mpOpts) {
 }
 
 /*
- * Boot script: put the runtime's own directories on sys.path, then tell
- * displaydev how big the panel is.
+ * Boot script: put the runtime's own directories on sys.path and set the
+ * panel dimensions and shape before a program imports board_config.
  *
  * The PyDevices stack - displaydev, appdev, the desktop board_config and the
  * rest - is frozen into the WASM runtime, and workbench never installs any of
@@ -70,7 +68,7 @@ async function loadPyDevicesMicroPython(mpOpts) {
  * below fails loudly rather than reaching for the network. Installing other
  * packages (examples and the like) is still the package manager's job.
  */
-function bootScript(width, height) {
+function bootScript({ width, height, shape }) {
     return `
 import os, sys
 # Absolute /lib, matching a board: the package manager finds the install
@@ -80,6 +78,7 @@ sys.path[:] = [".", ".frozen", "/lib", "/utils", "/.shim"]
 from boarddev import env_set
 env_set("OMNIPYTHON_WIDTH", ${Number(width)})
 env_set("OMNIPYTHON_HEIGHT", ${Number(height)})
+env_set("OMNIPYTHON_ROUND", ${shape === 'round' ? 1 : 0})
 os.chdir("/")
 `
 }
@@ -174,10 +173,11 @@ export function disarmSimulatorAudio() {
  * @param {Object} [opts]
  * @param {number} [opts.width]  - Display width in pixels
  * @param {number} [opts.height] - Display height in pixels
+ * @param {'rect'|'round'} [opts.shape] - Display shape
  */
 export function createPyDevicesVM(opts = {}) {
     if (opts.width && opts.height) {
-        setBootSize(opts.width, opts.height)
+        setBootDisplay(opts)
     }
 
     const files = createSimulatorFiles(error => report('Could not store simulator files', error))
@@ -213,7 +213,7 @@ export function createPyDevicesVM(opts = {}) {
         async onBoot(mp) {
             /* Read at boot, not at construction: a resize between resets has to
                reach the VM that comes back, not the one that went away. */
-            await mp.runPythonAsync(bootScript(bootSize.width, bootSize.height))
+            await mp.runPythonAsync(bootScript(bootDisplay))
         },
     })
     /* However this port was reached - the toolbar button or a ?vm=1 link that
