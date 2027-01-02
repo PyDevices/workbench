@@ -2,6 +2,8 @@
 import { test, expect } from '@playwright/test'
 import { connectSimulator, runFile, canvasSize, focusTerminal, terminalText } from './helpers.js'
 
+test.use({ serviceWorkers: 'block' })
+
 test('changing resolution resets the VM and reruns the last file', async ({ page }) => {
     await connectSimulator(page)
     expect(await canvasSize(page)).toEqual({ width: 320, height: 480 })
@@ -68,4 +70,20 @@ test('Python sees round and square presets of the same size after boot and resiz
     await expectShape('Square', 'False')
     await selectPreset('240x240-round')
     await expectShape('Round', 'True')
+})
+
+test('a failed simulator resize leaves the simulator ready to reconnect', async ({ page }) => {
+    await connectSimulator(page)
+    const stage = page.locator('#device-stage')
+    await expect(stage).toHaveClass(/visible/)
+    const wasm = '**/assets/pydevices/micropython.wasm'
+    await page.route(wasm, route => route.abort())
+
+    await page.selectOption('#sim-resolution', '240x240-round')
+    await expect(page.locator('#toast-container')).toContainText('Cannot resize the simulator')
+    await expect(stage).not.toHaveClass(/visible/)
+
+    await page.unroute(wasm)
+    await page.click('#btn-conn-sim')
+    await expect(stage).toHaveClass(/visible/)
 })

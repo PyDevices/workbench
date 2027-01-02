@@ -1938,25 +1938,44 @@ async function deviceRanCode({ mayRefresh = false } = {}) {
     _rerenderFileTree()
 }
 
-export async function reboot(mode = 'hard') {
-    /* Deliberately allowed while busy - a soft reset is one way out of it -
-       but not while the port itself is gone */
-    if (!port || deviceState === 'reconnecting') return;
+async function rebootPort(targetPort, mode) {
+    /* A soft reset is allowed while busy. Only the connection that requested
+       it can receive the command after the transaction becomes available. */
+    if (!targetPort || targetPort !== port || deviceState === 'reconnecting') return
 
-    const release = await port.startTransaction()
+    const release = await targetPort.startTransaction()
     try {
+        if (targetPort !== port || deviceState === 'reconnecting') return
         if (mode === 'soft') {
-            await port.write('\r\x03\x03\x04')
+            const command = '\r\x03\x03\x04'
+            if (targetPort.isSimulator) {
+                await targetPort.writeBytes(new TextEncoder().encode(command))
+            } else {
+                await targetPort.write(command)
+            }
         } else if (mode === 'hard') {
             await execReplNoFollow('import machine; machine.reset()')
         } else if (mode === 'bootloader') {
             await execReplNoFollow('import machine; machine.bootloader()')
         }
+    } catch (error) {
+        if (targetPort === port && targetPort.isSimulator) handlePortDisconnect()
+        throw error
     } finally {
         release()
     }
-    // A reset re-runs boot.py and main.py, which can write anything
-    await deviceRanCode()
+    // A reset re-runs boot.py and main.py, which can write anything.
+    if (targetPort === port) await deviceRanCode()
+}
+
+export async function reboot(mode = 'hard') {
+    const targetPort = port
+    try {
+        await rebootPort(targetPort, mode)
+    } catch (error) {
+        if (mode !== 'soft' || !targetPort?.isSimulator) throw error
+        report('Cannot reset the device', error)
+    }
 }
 
 export async function resetSimulatorFiles() {
@@ -2656,7 +2675,7 @@ function showOfflineReadyToast(version) {
             const resizingPort = port
             return resizeSimulator(resizingPort, {
                 isCurrent: () => port === resizingPort,
-                restart: () => reboot('soft'),
+                restart: () => rebootPort(resizingPort, 'soft'),
                 rerun: runScript,
             }).catch(err => report('Cannot resize the simulator', err))
         }
