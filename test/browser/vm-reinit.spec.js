@@ -14,10 +14,10 @@ test('a VM restart after a running program raises no uncaught JS error', async (
     page.on('pageerror', (err) => pageErrors.push(err.message))
 
     await connectSimulator(page)
-    await runFile(page, '00_touch_paint.py')
+    await runFile(page, '02_touch_paint.py')
     await page.click('#btn-reset-soft')
     await expect(page.locator('#xterm')).toContainText('MPY: soft reboot', { timeout: 20_000 })
-    await runFile(page, '00_touch_paint.py')
+    await runFile(page, '02_touch_paint.py')
 
     expect(pageErrors).toEqual([])
 })

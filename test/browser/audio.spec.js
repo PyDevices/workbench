@@ -9,7 +9,7 @@ import { connectSimulator, runFile } from './helpers.js'
 
 test('audio enables itself once a program registers a display', async ({ page }) => {
     await connectSimulator(page)
-    await runFile(page, '00_touch_paint.py')
+    await runFile(page, '02_touch_paint.py')
 
     await expect
         .poll(() => page.evaluate(() => globalThis.Module?.omnipythonBridge?.permissions()?.audio ?? false), {
@@ -32,10 +32,10 @@ test('enabling the microphone before anything has run gives an actionable error'
 
 test('audio re-enables on the new bridge after a reset', async ({ page }) => {
     await connectSimulator(page)
-    await runFile(page, '00_touch_paint.py')
+    await runFile(page, '02_touch_paint.py')
     await page.click('#btn-reset-soft')
     await expect(page.locator('#xterm')).toContainText('MPY: soft reboot', { timeout: 20_000 })
-    await runFile(page, '00_touch_paint.py')
+    await runFile(page, '02_touch_paint.py')
 
     await expect
         .poll(() => page.evaluate(() => globalThis.Module?.omnipythonBridge?.permissions()?.audio ?? false), {

@@ -1833,13 +1833,16 @@ displays, widgets and graphics, in the browser or on real hardware.
 <button type="button" data-start-simulator>Start the simulator</button>
 
 The simulator runs a display and files in this tab. The file tree opens with
-six ready-to-run examples covering the display, touch and each OmniPython
-library:
+eight lessons. Open them in order:
 
-- \`00_touch_paint.py\` - a paint program you drag on with the mouse or a finger
-- \`01_lvgl_counter.py\`, \`02_lvgl_thermostat.py\` - LVGL widgets and a round watch face
-- \`03_pdwidgets_dashboard.py\` - a pdwidgets sensor panel with sliders and switches
-- \`04_pygraphics_shapes.py\`, \`05_displaydev_raw.py\` - the lower-level graphics APIs
+1. \`00_display.py\` – Display colors
+2. \`01_pygraphics_shapes.py\` – PyGraphics shapes and text
+3. \`02_touch_paint.py\` – Touch paint
+4. \`03_timer.py\` – Animation with a timer
+5. \`04_lvgl_counter.py\` – LVGL counter
+6. \`05_lvgl_thermostat.py\` – LVGL thermostat for a round display
+7. \`06_sound.py\` – Sound
+8. \`07_lights_out.py\` – Lights Out
 
 Open one, press **Run**, and edit it while it's running - the same code runs
 unchanged on a board.

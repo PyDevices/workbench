@@ -2,8 +2,8 @@
 
 You can do this without a board. Workbench starts a MicroPython virtual device in your browser, with a display, the OmniPython libraries and example programs already on its file system.
 
-1. Open <https://workbench.pydevices.com/> and press the simulator button in the toolbar. The terminal prints a `>>>` prompt when the device is up.
-2. Click `04_pygraphics_shapes.py` in the file tree and press Run (or F5). The shapes appear on the display next to the editor, and the terminal prints `Rendered pygraphics vector FrameBuffer successfully to display!`.
+1. Open <https://workbench.pydevices.com/> and click **Start the simulator**. The terminal prints a `>>>` prompt when the device is up.
+2. Click `00_display.py` in the file tree and click **Run** (or press F5). Color bands appear on the display next to the editor.
 3. Type at the `>>>` prompt:
 
    ```python
@@ -11,7 +11,7 @@ You can do this without a board. Workbench starts a MicroPython virtual device i
    42
    ```
 
-Edit the file and press Run again. To put the same program on a real board, connect it ([USB](../guides/connect-over-usb.md), [Bluetooth](../guides/connect-over-bluetooth.md), [your network](../guides/connect-over-your-network.md)) and the file tree switches to the board's files.
+Add a color to the list and run the file again. Continue with the numbered lessons in the file tree to try graphics, touch, timers, LVGL, sound and a game. To put the same program on a real board, connect it ([USB](../guides/connect-over-usb.md), [Bluetooth](../guides/connect-over-bluetooth.md), [your network](../guides/connect-over-your-network.md)) and the file tree switches to the board's files.
 
 The simulator starts as a 320 × 480 portrait display and has a resolution and shape picker, including round watch faces. Drag the bar beside the display to make its panel wider or narrower: the display grows in whole multiples of its pixels, so it stays sharp. Undock puts it in a window of its own, and Dock (or closing that window) brings it back.
 

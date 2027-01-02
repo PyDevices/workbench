@@ -122,7 +122,7 @@ test('Undock moves the live display into a popup window and Dock brings it back'
         Object.defineProperty(window, 'documentPictureInPicture', { value: undefined, configurable: true })
     })
     await connectSimulator(page)
-    await runFile(page, '00_touch_paint.py')
+    await runFile(page, '02_touch_paint.py')
     await page.evaluate(() => { document.getElementById('display_canvas').marker = 'same-canvas' })
     await page.evaluate(() => {
         window.downs = 0

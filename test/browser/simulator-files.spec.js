@@ -9,7 +9,7 @@ test('simulator files survive a reload and reset restores the examples', async (
     await expect(simulator).toHaveClass(/connected/)
     await page.evaluate(async () => {
         globalThis.Module.FS.writeFile('/saved_demo.py', '')
-        globalThis.Module.FS.unlink('/00_touch_paint.py')
+        globalThis.Module.FS.unlink('/02_touch_paint.py')
         await window.app.fileClick('/saved_demo.py')
     })
     await page.locator('.editor-tab-pane.active .cm-content').click()
@@ -21,7 +21,7 @@ test('simulator files survive a reload and reset restores the examples', async (
     await simulator.click()
     const tree = page.locator('#menu-file-tree')
     await expect(tree.getByText('saved_demo.py', { exact: true })).toBeVisible()
-    await expect(tree.getByText('00_touch_paint.py', { exact: true })).toHaveCount(0)
+    await expect(tree.getByText('02_touch_paint.py', { exact: true })).toHaveCount(0)
     await tree.getByText('saved_demo.py', { exact: true }).click()
     await expect(page.locator('.editor-tab-pane.active .cm-content')).toHaveText('print("Saved in this browser")')
 
@@ -30,12 +30,12 @@ test('simulator files survive a reload and reset restores the examples', async (
     const confirmation = page.getByRole('dialog', { name: 'Reset simulator files?' })
     await confirmation.getByRole('button', { name: 'Reset simulator files' }).click()
     await page.getByRole('link', { name: 'Files', exact: true }).click()
-    await expect(tree.getByText('00_touch_paint.py', { exact: true })).toBeVisible()
+    await expect(tree.getByText('02_touch_paint.py', { exact: true })).toBeVisible()
     await expect(tree.getByText('saved_demo.py', { exact: true })).toHaveCount(0)
 
     await page.reload()
     await simulator.click()
-    await expect(tree.getByText('00_touch_paint.py', { exact: true })).toBeVisible()
+    await expect(tree.getByText('02_touch_paint.py', { exact: true })).toBeVisible()
     await expect(tree.getByText('saved_demo.py', { exact: true })).toHaveCount(0)
 })
 

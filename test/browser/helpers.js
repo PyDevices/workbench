@@ -19,12 +19,14 @@ export async function terminalText(page) {
    the run actually reached the end of the file, not just that some output
    arrived. Every example ends with one of these. */
 export const READY_TEXT = {
-    '00_touch_paint.py': 'Drag on the display to paint',
-    '01_lvgl_counter.py': 'LVGL Counter initialized and active',
-    '02_lvgl_thermostat.py': 'Drag the outer ring to adjust temperature',
-    '03_pdwidgets_dashboard.py': 'pdwidgets Sensor Deck is live',
-    '04_pygraphics_shapes.py': 'Rendered pygraphics vector FrameBuffer',
-    '05_displaydev_raw.py': 'Rendered 8-bar test pattern',
+    '00_display.py': 'Display color bands',
+    '01_pygraphics_shapes.py': 'Shapes and text drawn',
+    '02_touch_paint.py': 'Drag on the display to paint',
+    '03_timer.py': 'Timer moving a square',
+    '04_lvgl_counter.py': 'LVGL Counter initialized and active',
+    '05_lvgl_thermostat.py': 'Drag the outer ring to adjust temperature',
+    '06_sound.py': 'Played a 440 Hz tone',
+    '07_lights_out.py': 'Lights Out on',
 }
 
 /* Opens a file from the device tree, runs it, and waits for its own
