@@ -202,15 +202,18 @@ export class MicroPythonWASM extends Transport {
 
         this._decoder = new TextDecoder('utf-8')
 
-        await this._createVM(snapshot)
-        this.mp.replInit()
+        try {
+            await this._createVM(snapshot)
+            this.mp.replInit()
 
-        if (wasRaw) {
-            await this._processInputChar(0x03)
-            await this._processInputChar(0x01)
+            if (wasRaw) {
+                await this._processInputChar(0x03)
+                await this._processInputChar(0x01)
+            }
+        } finally {
+            this._suppressedOutput = false
         }
 
-        this._suppressedOutput = false
         if (wasRaw) {
             this.receiveCallback('MPY: soft reboot\r\nraw REPL; CTRL-B to exit\r\n>')
         } else {
