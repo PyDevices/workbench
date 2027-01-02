@@ -3,7 +3,7 @@
 You can do this without a board. Workbench starts a MicroPython virtual device in your browser, with a display, the OmniPython libraries and example programs already on its file system.
 
 1. Open <https://workbench.pydevices.com/> and click **Start the simulator**. The terminal prints a `>>>` prompt when the device is up.
-2. Click `00_display.py` in the file tree and select **Run File ▶** (or press F5). Color bands appear on the display next to the editor.
+2. Click `00_display.py` in the file tree and click **Run** (or press F5). Color bands appear on the display next to the editor.
 3. Type at the `>>>` prompt:
 
    ```python

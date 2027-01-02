@@ -29,7 +29,6 @@ card.set_style_border_width(2, 0)
 card.set_style_radius(16, 0)
 card.set_style_pad_all(16, 0)
 
-# Title Label with dynamic LVGL version
 title = lv.label(card)
 title.set_text("LVGL Counter")
 title.set_style_text_color(lv.color_hex(pal.WHITE), 0)
