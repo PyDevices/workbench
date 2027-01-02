@@ -63,9 +63,9 @@
                     <div class="tree-node">
                         <div class="tree-row"><span class="name"><i class="fa-solid fa-folder-open fa-fw"></i> /</span></div>
                         <div class="tree-children">
-                            <div class="tree-row">
-                                <a href="#" class="name" onclick="app.connectDevice('usb');return false;">🤔 <span id="no-files">no files</span></a>
-                                <a href="#" class="menu-action" onclick="app.connectDevice('usb');return false;"><i class="fa-solid fa-plug"></i></a>
+                            <div class="tree-row" id="empty-device-actions">
+                                <button type="button" onclick="app.startSimulator()">Start the simulator</button>
+                                <button type="button" onclick="app.connectDevice('usb')">Connect a board</button>
                             </div>
                         </div>
                     </div>
@@ -92,6 +92,7 @@
 
                     <div class="title-lines" id="menu-tools-simulator">simulator</div>
                     <div><a href="#" onclick="app.enableMicrophone();return false;" id="sim-enable-mic">🎤 Enable microphone</a></div>
+                    <div id="sim-reset-files" hidden><a href="#" onclick="app.resetSimulatorFiles();return false;">Reset simulator files</a></div>
 
                     <div class="title-lines" id="menu-tools-python">Python</div>
                     <div><a href="#" onclick="app.pyPrettify()" id="py-prettify">🎀 Prettify current file</a></div>
@@ -139,7 +140,6 @@
                             <option value="nl">🇳🇱 Nederlands</option>
                             <option value="sv">🇸🇪 Svenska</option>
                             <option value="el">🇬🇷 Ελληνικά</option>
-                            <option value="ru">🇷🇺🪖🚢🏃🖕</option>
 
                             <!-- Sino-Tibetan Languages -->
                             <option value="zh-CN">🇨🇳 简体中文</option>
@@ -264,6 +264,14 @@
                 <button type="button" id="custom-size-cancel">Cancel</button>
                 <button type="submit" class="primary">Apply</button>
             </div>
+        </form>
+    </dialog>
+    <dialog id="sim-reset-files-dialog" aria-labelledby="sim-reset-files-title">
+        <form method="dialog">
+            <h2 id="sim-reset-files-title">Reset simulator files?</h2>
+            <p>This removes your saved files and restores the bundled examples.</p>
+            <button value="cancel" autofocus>Cancel</button>
+            <button value="reset">Reset simulator files</button>
         </form>
     </dialog>
 

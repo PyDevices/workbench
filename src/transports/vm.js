@@ -33,12 +33,11 @@ def soft_reset():
 /**
  * Recursively walk the Emscripten FS and collect all user files/dirs.
  */
-function snapshotFS(FS, root = '/') {
+export function snapshotFS(FS, root = '/', excluded = SYSTEM_DIRS) {
     const dirs = []
     const files = []
 
     function walk(path) {
-        if (SYSTEM_DIRS.has(path)) return
         let entries
         try {
             entries = FS.readdir(path)
@@ -48,6 +47,7 @@ function snapshotFS(FS, root = '/') {
         for (const name of entries) {
             if (name === '.' || name === '..') continue
             const full = path === '/' ? '/' + name : path + '/' + name
+            if (excluded.has(full)) continue
             let stat
             try {
                 stat = FS.stat(full)
@@ -90,6 +90,7 @@ function restoreFS(FS, snapshot) {
  *                                       populate the filesystem with example files etc.
  * @param {Function} [opts.onBoot]     - async (mp) => void, called for every VM, including
  *                                       the ones a reset creates, once its FS is ready.
+ * @param {Function} [opts.onCommand]  - (mp) => void, called after a REPL command runs.
  * @param {Object}   [opts.mpOptions] - Extra loadMicroPython options (heapsize, pystack, ...)
  * @param {boolean}  [opts.asyncify]  - Feed the REPL through replProcessCharWithAsyncify so
  *                                      a build that suspends (ASYNCIFY or JSPI) can yield to
@@ -103,6 +104,7 @@ export class MicroPythonWASM extends Transport {
         this._wasmURL = opts.wasmURL || undefined
         this._populateFS = opts.populateFS || null
         this._onBoot = opts.onBoot || null
+        this._onCommand = opts.onCommand || null
         this._mpOptions = opts.mpOptions || null
         this._asyncify = !!opts.asyncify
         this.mp = null
@@ -178,7 +180,7 @@ export class MicroPythonWASM extends Transport {
      * Restart the WASM VM while preserving the filesystem.
      * Implements both hard and soft reset identically.
      */
-    async _restart() {
+    async _restart(keepFiles = true) {
         const wasRaw = this._inRawMode
 
         /*
@@ -194,7 +196,8 @@ export class MicroPythonWASM extends Transport {
             console.warn('Runtime teardown failed:', err)
         }
 
-        const snapshot = snapshotFS(this.mp.FS)
+        const snapshot = keepFiles ? snapshotFS(this.mp.FS) : null
+        if (!keepFiles) this._fsPopulated = false
         this._suppressedOutput = true
 
         this._decoder = new TextDecoder('utf-8')
@@ -214,6 +217,11 @@ export class MicroPythonWASM extends Transport {
             this.receiveCallback('MPY: soft reboot\r\n>>> ')
         }
         this.activityCallback()
+    }
+
+    async resetFilesystem() {
+        await this._writeQueue
+        await this._restart(false)
     }
 
     async connect() {
@@ -264,6 +272,9 @@ export class MicroPythonWASM extends Transport {
                 await this._restart()
             } else if (ret) {
                 this.disconnectCallback()
+            }
+            if (byte === 0x04 || (!this._inRawMode && byte === 0x0d)) {
+                this._onCommand?.(this.mp)
             }
         }
     }
