@@ -35,6 +35,7 @@ import translations from '../build/translations.json'
 import { parseStackTrace, validatePython, disassembleMPY, minifyPython, prettifyPython, compilePython, reprStr } from './python_utils.js'
 import { SYSTEM_DIRS, visibleTree } from './emulator.js'
 import { rawInstallOmip } from './pydevices/omip.js'
+import { packageNodes, readFirmwarePackages } from './pydevices/package_index.js'
 import { createPyDevicesVM, enableSimulatorAudio, armSimulatorAudio, disarmSimulatorAudio } from './pydevices/runtime.js'
 import { showDeviceStage, hideDeviceStage, initDeviceStage, onDisplayResize, getDisplayConfig, beginStageDrag } from './pydevices/stage.js'
 import { beginTerminalDrag, restoreTerminalHeight } from './pydevices/terminal_height.js'
@@ -699,6 +700,7 @@ async function completeDeviceInit() {
         replMonitor.expectBanner()
         await port.write('\x02')
         setDeviceState('ready')
+        if (QID('menu-pkg').classList.contains('active')) void loadAllPkgIndexes()
     } else {
         setDeviceState(devInfo ? 'busy-running' : 'busy-initial')
     }
@@ -2099,61 +2101,50 @@ async function runPythonFile(runPort, rerunPath) {
  * Package Management
  */
 
+let indexedPackages
+let firmwarePackages = new Set()
+
 export async function loadAllPkgIndexes() {
-    const nodes = []
-    for (const index of await getPkgIndexes()) {
-        nodes.push({ type: 'separator', name: index.name })
-
-        const byName = new Map()
-        for (const pkg of index.index.packages) {
-            const keywords = pkg.keywords ? pkg.keywords.split(',').map(x => x.trim()) : [];
-            if (keywords.includes('__hidden__')) {
-                continue
-            }
-            byName.set(pkg.name, {
-                name: pkg.name,
-                // Indexes may list the same package name, so the key is qualified
-                path: `${index.name}/${pkg.name}`,
-                pkg: pkg.name,
-                icon: 'fa-solid fa-cube',
-                suffix: keywords.includes('native')
-                    ? ' <i class="fa-solid fa-gauge-high" title="Efficient native module"></i>' : '', // TODO: add tooltip for this icon
-                actions: [
-                    { action: 'install', title: `Install ${pkg.name}`, label: pkg.version, icon: 'fa-regular fa-circle-down' },
-                ],
-            })
-        }
-
-        // A package named `foo-bar` is a sub-package of `foo`, when that exists
-        for (const [name, node] of byName) {
-            let parent = null
-            for (let base = name; base.includes('-'); ) {
-                base = base.split('-').slice(0, -1).join('-')
-                if (byName.has(base)) { parent = byName.get(base); break }
-            }
-            if (parent) {
-                parent.children = parent.children || []
-                parent.children.push(node)
-            } else {
-                nodes.push(node)
+    try {
+        indexedPackages = await getPkgIndexes()
+        const currentPort = port
+        firmwarePackages = new Set()
+        if (currentPort && portReady()) {
+            const raw = await MpRawMode.begin(currentPort)
+            try {
+                const packages = await readFirmwarePackages(raw)
+                if (port === currentPort) firmwarePackages = packages
+            } finally {
+                await raw.end()
             }
         }
+    } catch (error) {
+        report('Could not load package indexes', error)
     }
+    filterPackages()
+}
+
+export function filterPackages() {
+    if (!indexedPackages) return
+    const query = QID('package-search').value.trim().toLowerCase()
+    const nodes = packageNodes(indexedPackages, firmwarePackages, query)
+    QID('package-search-empty').hidden = nodes.length > 0
     pkgTreeView.setNodes(nodes)
 }
 
 const pkgTreeView = new TreeView(QID('menu-pkg-list'), {
     onAction(action, node) {
-        if (action === 'install' && node) { installPkg(node.pkg) }
+        if (action === 'install' && node) { installPkg(node.pkg, { indexName: node.indexName }) }
     },
 })
 
-async function _raw_installPkg(raw, pkg, { version=null } = {}) {
+async function _raw_installPkg(raw, pkg, { version=null, indexName=null } = {}) {
     analytics.track('Package Install', { name: pkg })
     toastr.info(`Installing ${pkg}...`)
     const dev_info = await _raw_ensureDevInfo(raw)
     const pkg_info = await rawInstallPkg(raw, pkg, {
         version,
+        indexName,
         dev: dev_info,
         prefer_source: getSetting('install-package-source'),
     })
@@ -2175,14 +2166,14 @@ export async function installOmip() {
     return await installPkg('omip', { rawInstall: _raw_installOmip })
 }
 
-export async function installPkg(pkg, { version=null, rawInstall=_raw_installPkg } = {}) {
+export async function installPkg(pkg, { version=null, indexName=null, rawInstall=_raw_installPkg } = {}) {
     if (!portReady()) {
         toastr.info('Connect yout device first')
         return false
     }
     const raw = await MpRawMode.begin(port)
     try {
-        await rawInstall(raw, pkg, { version })
+        await rawInstall(raw, pkg, { version, indexName })
         await _raw_updateFileTree(raw)
         return true
     } catch (err) {
